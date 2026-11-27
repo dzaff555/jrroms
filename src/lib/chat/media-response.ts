@@ -39,32 +39,31 @@ export async function getChatMedia(
       return NextResponse.json({ success: false, error: 'Silakan login terlebih dahulu.' }, { status: 401 });
     }
 
-    const users = await query<{ role: string; status: string }[]>(
-      'SELECT role, status FROM users WHERE id = ? LIMIT 1',
-      [session.id]
-    );
-    const user = users[0];
-    if (!user || user.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Akses chat tidak diizinkan.' }, { status: 403 });
-    }
-
     const { messageId: messageIdParam } = await params;
     if (!/^\d+$/.test(messageIdParam) || !Number.isSafeInteger(Number(messageIdParam))) {
       return NextResponse.json({ success: false, error: 'ID pesan tidak valid.' }, { status: 400 });
     }
 
     const mediaRows = await query<{
+      role: string;
+      status: string;
       image_path: string | null;
       image_type: string | null;
       image_data: Buffer | null;
     }[]>(
-      `SELECT image_path, image_type, image_data
-       FROM staff_admin_chat_messages
-       WHERE id = ? AND deleted_at IS NULL
+      `SELECT users.role, users.status, messages.image_path, messages.image_type, messages.image_data
+       FROM users
+       LEFT JOIN staff_admin_chat_messages AS messages
+         ON messages.id = ? AND messages.deleted_at IS NULL
+       WHERE users.id = ?
        LIMIT 1`,
-      [Number(messageIdParam)]
+      [Number(messageIdParam), session.id]
     );
     const media = mediaRows[0];
+    if (!media || media.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(media.role)) {
+      return NextResponse.json({ success: false, error: 'Akses chat tidak diizinkan.' }, { status: 403 });
+    }
+
     if (!media?.image_type || !isSupportedChatMediaType(media.image_type)) {
       return NextResponse.json({ success: false, error: 'Lampiran tidak ditemukan.' }, { status: 404 });
     }
@@ -88,7 +87,7 @@ export async function getChatMedia(
     const headers = new Headers({
       'Content-Type': media.image_type,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': 'private, max-age=60',
+      'Cache-Control': 'private, max-age=300',
       'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': 'inline',
     });
