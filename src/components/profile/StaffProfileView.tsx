@@ -44,8 +44,8 @@ export async function StaffProfileView({
   backLabel,
 }: {
   params: Promise<{ id: string }>;
-  backHref: string;
-  backLabel: string;
+  backHref?: string;
+  backLabel?: string;
 }) {
   const { id } = await params;
   const staffId = Number.parseInt(id, 10);
@@ -140,13 +140,15 @@ export async function StaffProfileView({
   return (
     <>
       <div className="w-full space-y-5">
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-blue-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {backLabel}
-        </Link>
+        {backHref && backLabel && (
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-blue-600"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {backLabel}
+          </Link>
+        )}
 
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="relative">

@@ -8,8 +8,6 @@ export default function StaffProfilePage({
   return (
     <StaffProfileView
       params={params}
-      backHref="/staff"
-      backLabel="Kembali ke Daftar Staf"
     />
   );
 }
