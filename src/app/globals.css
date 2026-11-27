@@ -134,6 +134,7 @@ html.dark [class~="bg-slate-100"] {
 }
 
 html.dark [class~="bg-blue-50"],
+html.dark [class~="bg-blue-50/70"],
 html.dark [class~="bg-blue-50/80"],
 html.dark [class~="bg-indigo-50"] {
   background-color: #14243a !important;
@@ -143,7 +144,8 @@ html.dark [class~="bg-emerald-50"] {
   background-color: #102b25 !important;
 }
 
-html.dark [class~="bg-amber-50"] {
+html.dark [class~="bg-amber-50"],
+html.dark [class~="bg-amber-50/70"] {
   background-color: #302513 !important;
 }
 
