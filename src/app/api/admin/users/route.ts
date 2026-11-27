@@ -68,7 +68,8 @@ export async function GET(request: Request) {
         u.role, 
         u.status, 
         u.attendance_role,
-        u.profile_photo,
+        u.profile_photo IS NOT NULL AS has_profile_photo,
+        u.updated_at AS profile_photo_version,
         DATE_FORMAT(u.created_at, '%Y-%m-%d %H:%i') as created_at,
         (
           SELECT DATE_FORMAT(attendance_date, '%Y-%m-%d') 
@@ -90,7 +91,8 @@ export async function GET(request: Request) {
       role: 'USER' | 'ADMIN' | 'DEVELOPER';
       status: 'ACTIVE' | 'DISABLED';
       attendance_role: string;
-      profile_photo: string | null;
+      has_profile_photo: boolean;
+      profile_photo_version: Date | string;
       created_at: string;
       last_attendance: string | null;
     }[]>(dataSql, [...params, limit, offset]);

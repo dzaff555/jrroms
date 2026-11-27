@@ -21,13 +21,21 @@ export function countWeekendDaysSince(
   throughDate: string,
   fromDate: string = joinedAt.slice(0, 10)
 ): number {
+  return getWeekendAttendanceDatesSince(joinedAt, throughDate, fromDate).length;
+}
+
+export function getWeekendAttendanceDatesSince(
+  joinedAt: string,
+  throughDate: string,
+  fromDate: string = joinedAt.slice(0, 10)
+): string[] {
   const joinedDate = joinedAt.slice(0, 10);
   const startDate = fromDate > joinedDate ? fromDate : joinedDate;
   const current = new Date(`${startDate}T00:00:00.000Z`);
   const lastDay = new Date(`${throughDate}T00:00:00.000Z`);
   const joinedTime = joinedAt.slice(11, 19);
 
-  let count = 0;
+  const dates: string[] = [];
 
   while (current <= lastDay) {
     const weekday = current.getUTCDay();
@@ -35,11 +43,11 @@ export function countWeekendDaysSince(
     const isAttendanceDay = weekday === 0 || weekday === 5 || weekday === 6;
     const accountCreatedAfterWindow = date === joinedDate && joinedTime >= '18:00:00';
 
-    if (isAttendanceDay && !accountCreatedAfterWindow) count += 1;
+    if (isAttendanceDay && !accountCreatedAfterWindow) dates.push(date);
     current.setUTCDate(current.getUTCDate() + 1);
   }
 
-  return count;
+  return dates;
 }
 
 export function getDateAfter(date: string): string {

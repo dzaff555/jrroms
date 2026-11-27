@@ -24,7 +24,6 @@ import {
 import { AuthSession } from '@/types';
 import { useToast } from '../ui/Toast';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 
 interface SidebarStaff {
@@ -38,7 +37,7 @@ interface SidebarStaff {
 }
 
 const PRESENCE_HEARTBEAT_INTERVAL_MS = 15_000;
-const STAFF_REFRESH_INTERVAL_MS = 15_000;
+const STAFF_REFRESH_INTERVAL_MS = 30_000;
 const CHAT_UNREAD_REFRESH_INTERVAL_MS = 60_000;
 const ATTENDANCE_ROLE_ORDER = [
   'Pusat Kendali',
@@ -73,6 +72,19 @@ function compareStaff(left: SidebarStaff, right: SidebarStaff) {
   return left.username.localeCompare(right.username, 'id');
 }
 
+function areStaffMembersEqual(left: SidebarStaff[], right: SidebarStaff[]): boolean {
+  return left.length === right.length && left.every((staff, index) => {
+    const next = right[index];
+    return staff.id === next.id &&
+      staff.username === next.username &&
+      staff.role === next.role &&
+      staff.attendance_role === next.attendance_role &&
+      staff.has_profile_photo === next.has_profile_photo &&
+      staff.profile_photo_version === next.profile_photo_version &&
+      Boolean(staff.is_online) === Boolean(next.is_online);
+  });
+}
+
 export interface SidebarProps {
   user: AuthSession | null;
   collapsed: boolean;
@@ -91,6 +103,8 @@ export function Sidebar({
   const [staffCount, setStaffCount] = React.useState<number | null>(null);
   const [staffMembers, setStaffMembers] = React.useState<SidebarStaff[]>([]);
   const [unreadChatCount, setUnreadChatCount] = React.useState(0);
+  const isRefreshingStaffRef = React.useRef(false);
+  const isRefreshingChatUnreadRef = React.useRef(false);
   const pathname = usePathname();
   const router = useRouter();
   const toast = useToast();
@@ -107,8 +121,9 @@ export function Sidebar({
     [staffMembers]
   );
   const refreshStaff = React.useCallback(async () => {
-    if (userId === undefined) return;
+    if (userId === undefined || isRefreshingStaffRef.current) return;
 
+    isRefreshingStaffRef.current = true;
     try {
       const response = await fetch(
         '/api/staff?all=true&includePhotos=false',
@@ -119,17 +134,19 @@ export function Sidebar({
         throw new Error(data.error || 'Gagal memuat daftar staf.');
       }
       setStaffCount(data.data.totalStaff);
-      setStaffMembers(data.data.records.map((staff: SidebarStaff) => ({
-        ...staff,
-        profile_photo: staff.id === userId ? user?.profile_photo ?? null : null,
-      })));
+      setStaffMembers((current) =>
+        areStaffMembersEqual(current, data.data.records) ? current : data.data.records
+      );
     } catch (error: unknown) {
       console.error('[Sidebar Staff Refresh Error]:', error);
+    } finally {
+      isRefreshingStaffRef.current = false;
     }
-  }, [user?.profile_photo, userId]);
+  }, [userId]);
   const refreshChatUnread = React.useCallback(async () => {
-    if (userId === undefined) return;
+    if (userId === undefined || isRefreshingChatUnreadRef.current) return;
 
+    isRefreshingChatUnreadRef.current = true;
     try {
       const response = await fetch('/api/chat/unread', { cache: 'no-store' });
       const result = await response.json();
@@ -139,6 +156,8 @@ export function Sidebar({
       setUnreadChatCount(Number(result.data?.unread_count || 0));
     } catch (error: unknown) {
       console.error('[Sidebar Chat Unread Error]:', error);
+    } finally {
+      isRefreshingChatUnreadRef.current = false;
     }
   }, [userId]);
   const isCurrentStaff = (staff: SidebarStaff) =>
@@ -160,11 +179,16 @@ export function Sidebar({
   React.useEffect(() => {
     if (userId === undefined) return;
 
+    let isSendingHeartbeat = false;
     const sendPresenceHeartbeat = async () => {
+      if (isSendingHeartbeat) return;
+      isSendingHeartbeat = true;
       try {
         await fetch('/api/presence', { method: 'POST' });
       } catch (error: unknown) {
         console.error('[Sidebar Presence Heartbeat Error]:', error);
+      } finally {
+        isSendingHeartbeat = false;
       }
     };
     const refreshSidebarData = () => {
@@ -421,10 +445,11 @@ export function Sidebar({
             title={collapsed ? `Profil ${user.username}` : 'Lihat profil akun'}
             className={`mb-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/8 ${collapsed ? 'justify-center px-0' : ''}`}
           >
-            {user.profile_photo ? (
-              <ProtectedProfilePhoto
-                src={user.profile_photo}
-                alt={`Foto profil ${user.username}`}
+            {user.has_profile_photo ? (
+              <StaffProfilePhoto
+                userId={user.id}
+                username={user.username}
+                photoVersion={user.profile_photo_version || ''}
                 className="h-9 w-9 shrink-0 rounded-xl border border-blue-300/30 object-cover"
               />
             ) : (

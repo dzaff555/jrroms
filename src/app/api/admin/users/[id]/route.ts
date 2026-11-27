@@ -32,7 +32,8 @@ export async function GET(
       status: 'ACTIVE' | 'DISABLED';
       created_at: string;
       attendance_role: string | null;
-      profile_photo: string | null;
+      has_profile_photo: boolean;
+      profile_photo_version: Date | string;
       roblox_username: string | null;
       discord_username: string | null;
       last_attendance: string | null;
@@ -40,7 +41,8 @@ export async function GET(
     }[]>(
       `SELECT id, username, real_name, nip, role, status,
         DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_at,
-        attendance_role, profile_photo, roblox_username, discord_username,
+        attendance_role, profile_photo IS NOT NULL AS has_profile_photo,
+        updated_at AS profile_photo_version, roblox_username, discord_username,
         (SELECT DATE_FORMAT(attendance_date, '%Y-%m-%d') FROM attendance
          WHERE user_id = users.id ORDER BY attendance_date DESC, attendance_time DESC LIMIT 1) AS last_attendance,
         (SELECT status FROM attendance

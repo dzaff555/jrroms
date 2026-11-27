@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ShieldCheck, User
 import { query } from '@/lib/database/db';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { formatIndonesianDate } from '@/lib/utils/date';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 
 interface StaffProfile {
   id: number;
@@ -12,7 +12,8 @@ interface StaffProfile {
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   attendance_role: string | null;
   nip: string | null;
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
   roblox_username: string | null;
   discord_username: string | null;
   joined_at: string;
@@ -36,7 +37,9 @@ export default async function StaffProfilePage({
 
   const attendanceThroughDate = getLastCompletedAttendanceDate();
   const staffRows = await query<StaffProfile[]>(
-    `SELECT u.id, u.username, u.role, u.attendance_role, u.nip, u.profile_photo,
+    `SELECT u.id, u.username, u.role, u.attendance_role, u.nip,
+      u.profile_photo IS NOT NULL AS has_profile_photo,
+      u.updated_at AS profile_photo_version,
       u.roblox_username, u.discord_username,
       DATE_FORMAT(u.absence_reset_date, '%Y-%m-%d') AS absence_reset_date,
       DATE_FORMAT(
@@ -59,7 +62,8 @@ export default async function StaffProfilePage({
        WHERE a.user_id = u.id ORDER BY a.attendance_date DESC, a.attendance_time DESC LIMIT 1) AS last_attendance,
       (SELECT a.status FROM attendance a
        WHERE a.user_id = u.id ORDER BY a.attendance_date DESC, a.attendance_time DESC LIMIT 1) AS last_attendance_status
-     FROM users u WHERE u.id = ? AND u.status = 'ACTIVE' LIMIT 1`,
+     FROM users u
+     WHERE u.id = ? AND u.status = 'ACTIVE' LIMIT 1`,
     [attendanceThroughDate, staffId]
   );
   const staff = staffRows[0];
@@ -67,11 +71,12 @@ export default async function StaffProfilePage({
   const absenceCountStartDate = staff.absence_reset_date
     ? getDateAfter(staff.absence_reset_date)
     : staff.joined_at.slice(0, 10);
-  const missedAttendanceCount = Math.max(
+  const calculatedMissedAttendanceCount = Math.max(
     0,
     countWeekendDaysSince(staff.joined_at, attendanceThroughDate, absenceCountStartDate) -
       Number(staff.weekend_attendance_count)
   );
+  const missedAttendanceCount = calculatedMissedAttendanceCount;
 
   return (
     <>
@@ -83,10 +88,11 @@ export default async function StaffProfilePage({
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-5 bg-gradient-to-r from-[#0F2747] to-[#2563EB] p-6 text-white sm:flex-row sm:items-center">
-            {staff.profile_photo ? (
-              <ProtectedProfilePhoto
-                src={staff.profile_photo}
-                alt={`Foto profil ${staff.username}`}
+            {staff.has_profile_photo ? (
+              <StaffProfilePhoto
+                userId={staff.id}
+                username={staff.username}
+                photoVersion={staff.profile_photo_version}
                 className="h-24 w-24 rounded-2xl border-2 border-white/70 object-cover"
               />
             ) : (

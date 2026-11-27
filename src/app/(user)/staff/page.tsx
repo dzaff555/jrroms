@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
 import { query } from '@/lib/database/db';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 
 interface StaffCard {
   id: number;
   username: string;
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   attendance_role: string | null;
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
 }
 
 export default async function StaffDirectoryPage({
@@ -25,7 +26,9 @@ export default async function StaffDirectoryPage({
   const [countRows, staff] = await Promise.all([
     query<{ total: number }[]>("SELECT COUNT(*) AS total FROM users WHERE status = 'ACTIVE'"),
     query<StaffCard[]>(
-      `SELECT id, username, role, attendance_role, profile_photo
+      `SELECT id, username, role, attendance_role,
+         profile_photo IS NOT NULL AS has_profile_photo,
+         updated_at AS profile_photo_version
        FROM users WHERE status = 'ACTIVE'
        ORDER BY username ASC LIMIT ? OFFSET ?`,
       [pageSize, offset]
@@ -65,10 +68,11 @@ export default async function StaffDirectoryPage({
                 href={`/staff/${member.id}`}
                 className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 transition-colors hover:bg-slate-50"
               >
-                {member.profile_photo ? (
-                  <ProtectedProfilePhoto
-                    src={member.profile_photo}
-                    alt={`Foto profil ${member.username}`}
+                {member.has_profile_photo ? (
+                  <StaffProfilePhoto
+                    userId={member.id}
+                    username={member.username}
+                    photoVersion={member.profile_photo_version}
                     className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover"
                   />
                 ) : (

@@ -13,7 +13,7 @@ import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
 import { ATTENDANCE_ROLES } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 
 type AttendanceReportRecord = {
   id: number | string;
@@ -27,7 +27,8 @@ type AttendanceReportRecord = {
   status: string;
   attendance_reason: string | null;
   username: string;
-  profile_photo?: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
 };
 
 export default function AdminReportsPage() {
@@ -325,10 +326,11 @@ export default function AdminReportsPage() {
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">
-                            {r.profile_photo ? (
-                              <ProtectedProfilePhoto
-                                src={r.profile_photo}
-                                alt={`Foto profil ${r.name}`}
+                            {r.has_profile_photo ? (
+                              <StaffProfilePhoto
+                                userId={r.user_id}
+                                username={r.username}
+                                photoVersion={r.profile_photo_version}
                                 className="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
                               />
                             ) : (

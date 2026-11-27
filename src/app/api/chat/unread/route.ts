@@ -27,7 +27,8 @@ export async function GET() {
 
     await query(
       `INSERT INTO chat_user_chat_reads (user_id, last_read_message_id)
-       SELECT ?, COALESCE(MAX(id), 0) FROM staff_admin_chat_messages WHERE TRUE`,
+       SELECT ?, COALESCE(MAX(id), 0) FROM staff_admin_chat_messages WHERE TRUE
+       ON CONFLICT (user_id) DO NOTHING`,
       [userId]
     );
     const unreadRows = await query<{ unread_count: number }[]>(

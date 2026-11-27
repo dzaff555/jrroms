@@ -21,8 +21,10 @@ export async function GET(
     }
 
     const users = await query<{ profile_photo: string | null }[]>(
-      "SELECT profile_photo FROM users WHERE id = ? AND status = 'ACTIVE' LIMIT 1",
-      [userId]
+      `SELECT profile_photo FROM users
+       WHERE id = ? AND (status = 'ACTIVE' OR ? = 'ADMIN')
+       LIMIT 1`,
+      [userId, session.role]
     );
     const photo = users[0]?.profile_photo;
     const match = photo && photo.length <= MAX_PROFILE_PHOTO_LENGTH

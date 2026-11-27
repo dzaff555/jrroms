@@ -5,7 +5,8 @@ import { query } from '@/lib/database/db';
 import { AuthSession } from '@/types';
 
 interface UserLayoutSession extends AuthSession {
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
 }
 
 export default async function UserLayout({
@@ -18,7 +19,8 @@ export default async function UserLayout({
 
   const users = await query<UserLayoutSession[]>(
     `SELECT id, username, role, status,
-      attendance_role, profile_photo, roblox_username, discord_username,
+      attendance_role, profile_photo IS NOT NULL AS has_profile_photo,
+      updated_at AS profile_photo_version, roblox_username, discord_username,
       profile_completed
      FROM users
      WHERE id = ? AND status = 'ACTIVE'

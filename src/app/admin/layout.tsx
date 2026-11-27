@@ -6,7 +6,8 @@ import { AuthSession } from '@/types';
 import { DatabaseUnavailable } from '@/components/ui/DatabaseUnavailable';
 
 interface AdminLayoutUser extends AuthSession {
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
 }
 
 export default async function AdminLayout({
@@ -21,7 +22,8 @@ export default async function AdminLayout({
   try {
     users = await query<AdminLayoutUser[]>(
       `SELECT id, username, role, status, attendance_role,
-        profile_photo, roblox_username, discord_username, profile_completed
+        profile_photo IS NOT NULL AS has_profile_photo,
+        updated_at AS profile_photo_version, roblox_username, discord_username, profile_completed
        FROM users
        WHERE id = ? AND status = 'ACTIVE'
        LIMIT 1`,

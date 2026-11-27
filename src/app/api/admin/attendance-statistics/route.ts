@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
 import { resolveAttendanceDateRange } from '@/lib/admin/attendance-report';
 import { getJakartaDateString } from '@/lib/utils/date';
+import { applyAttendanceCountDelta } from '@/lib/attendance/count-adjustments';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { isAttendanceRole } from '@/types';
 
@@ -11,23 +12,30 @@ interface AttendanceStatisticsRecord {
   username: string;
   status: 'ACTIVE' | 'DISABLED';
   attendance_role: string;
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: Date | string;
   absence_reset_date: string | null;
   disabled_at: Date | string | null;
   created_at: string;
+  attendance_count_override: number | null;
+  permission_count_override: number | null;
+  absence_count_override: number | null;
+  attendance_count_delta: number;
+  permission_count_delta: number;
+  absence_count_delta: number;
   attended_days: number;
   permission_days: number;
   completed_attended_days: number;
 }
 
-async function requireAdmin() {
+async function getAdminSession() {
   const session = await getSessionUser();
-  return session?.role === 'ADMIN';
+  return session?.role === 'ADMIN' ? session : null;
 }
 
 export async function GET(request: Request) {
   try {
-    if (!await requireAdmin()) {
+    if (!await getAdminSession()) {
       return NextResponse.json(
         { success: false, error: 'Akses ditolak. Izin Administrator diperlukan.' },
         { status: 403 }
@@ -85,13 +93,20 @@ export async function GET(request: Request) {
         u.username,
         u.status,
         u.attendance_role,
-        u.profile_photo,
+        u.profile_photo IS NOT NULL AS has_profile_photo,
+        u.updated_at AS profile_photo_version,
         DATE_FORMAT(u.absence_reset_date, '%Y-%m-%d') AS absence_reset_date,
         u.disabled_at,
         DATE_FORMAT(
           CONVERT_TZ(u.created_at, @@session.time_zone, '+07:00'),
           '%Y-%m-%d %H:%i:%s'
         ) AS created_at,
+        adjustments.attendance_count AS attendance_count_override,
+        adjustments.permission_count AS permission_count_override,
+        adjustments.absence_count AS absence_count_override,
+        COALESCE(adjustments.attendance_count_delta, 0) AS attendance_count_delta,
+        COALESCE(adjustments.permission_count_delta, 0) AS permission_count_delta,
+        COALESCE(adjustments.absence_count_delta, 0) AS absence_count_delta,
         COUNT(DISTINCT CASE WHEN a.status = 'Hadir' THEN a.attendance_date END) AS attended_days,
         COUNT(DISTINCT CASE WHEN a.status = 'Izin' THEN a.attendance_date END) AS permission_days,
         COUNT(DISTINCT CASE
@@ -114,6 +129,7 @@ export async function GET(request: Request) {
           THEN a.attendance_date
         END) AS completed_attended_days
       FROM users u
+      LEFT JOIN attendance_count_adjustments adjustments ON adjustments.user_id = u.id
       LEFT JOIN attendance a
         ON a.user_id = u.id
         AND a.attendance_date >= GREATEST(
@@ -122,8 +138,11 @@ export async function GET(request: Request) {
         )
         AND a.attendance_date <= ?
       WHERE ${whereSql}
-      GROUP BY u.id, u.username, u.status, u.attendance_role, u.profile_photo,
-        u.absence_reset_date, u.disabled_at, u.created_at
+      GROUP BY u.id, u.username, u.status, u.attendance_role, u.profile_photo IS NOT NULL,
+        u.updated_at, u.absence_reset_date, u.disabled_at, u.created_at,
+        adjustments.attendance_count, adjustments.permission_count, adjustments.absence_count,
+        adjustments.attendance_count_delta, adjustments.permission_count_delta,
+        adjustments.absence_count_delta
       ORDER BY u.username ASC
       LIMIT ? OFFSET ?`,
       [effectiveEndDate, startDate, attendanceEndDate, ...userParams, limit, offset]
@@ -151,11 +170,27 @@ export async function GET(request: Request) {
         expectedDays
       );
 
+      const automaticAbsentDays = Math.max(0, expectedDays - completedAttendedDays);
+      const baseAttendedDays = Number(record.attended_days || 0);
+      const basePermissionDays = Number(record.permission_days || 0);
+      const attendanceCountDelta = Number(record.attendance_count_delta || 0);
+      const permissionCountDelta = Number(record.permission_count_delta || 0);
+      const absenceCountDelta = Number(record.absence_count_delta || 0);
+
       return {
         ...record,
-        attended_days: Number(record.attended_days || 0),
-        permission_days: Number(record.permission_days || 0),
-        absent_days: Math.max(0, expectedDays - completedAttendedDays),
+        base_attended_days: baseAttendedDays,
+        base_permission_days: basePermissionDays,
+        base_absent_days: automaticAbsentDays,
+        attended_days: record.attendance_count_override === null
+          ? applyAttendanceCountDelta(baseAttendedDays, attendanceCountDelta)
+          : Number(record.attendance_count_override),
+        permission_days: record.permission_count_override === null
+          ? applyAttendanceCountDelta(basePermissionDays, permissionCountDelta)
+          : Number(record.permission_count_override),
+        absent_days: record.absence_count_override === null
+          ? applyAttendanceCountDelta(automaticAbsentDays, absenceCountDelta)
+          : Number(record.absence_count_override),
       };
     });
 
@@ -189,7 +224,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    if (!await requireAdmin()) {
+    const session = await getAdminSession();
+    if (!session) {
       return NextResponse.json(
         { success: false, error: 'Akses ditolak. Izin Administrator diperlukan.' },
         { status: 403 }
@@ -211,6 +247,14 @@ export async function POST(request: Request) {
       await query(
         "UPDATE users SET absence_reset_date = ? WHERE role = 'USER'",
         [getJakartaDateString()]
+      );
+      await query(
+        `UPDATE attendance_count_adjustments
+         SET absence_count = NULL, absence_count_delta = 0,
+             updated_by = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE (absence_count IS NOT NULL OR absence_count_delta <> 0)
+           AND user_id IN (SELECT id FROM users WHERE role = 'USER')`,
+        [session.id]
       );
 
       return NextResponse.json({
@@ -260,6 +304,14 @@ export async function POST(request: Request) {
     await query(
       `UPDATE users SET absence_reset_date = ? WHERE role = 'USER' AND id IN (${placeholders})`,
       [getJakartaDateString(), ...uniqueUserIds]
+    );
+    await query(
+      `UPDATE attendance_count_adjustments
+       SET absence_count = NULL, absence_count_delta = 0,
+           updated_by = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE (absence_count IS NOT NULL OR absence_count_delta <> 0)
+         AND user_id IN (${placeholders})`,
+      [session.id, ...uniqueUserIds]
     );
 
     return NextResponse.json({

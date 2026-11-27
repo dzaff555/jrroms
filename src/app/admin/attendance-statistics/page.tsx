@@ -13,15 +13,16 @@ import { getJakartaDateString, formatIndonesianDate } from '@/lib/utils/date';
 import { ATTENDANCE_ROLES } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
+import { AttendanceCountEditor } from '@/components/profile/AttendanceCountEditor';
 
 interface AttendanceStatisticsRecord {
   id: number;
   username: string;
   status: 'ACTIVE' | 'DISABLED';
   attendance_role: string;
-  profile_photo: string | null;
-  absence_reset_date: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
   attended_days: number;
   permission_days: number;
   absent_days: number;
@@ -42,9 +43,16 @@ export default function AdminAttendanceStatisticsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [requestVersion, setRequestVersion] = useState(0);
   const isFetchingRef = React.useRef(false);
+  const pendingRefreshRef = React.useRef(false);
+  const pendingLoadingRef = React.useRef(false);
+  const fetchStatisticsRef = React.useRef<(showLoading?: boolean) => Promise<void>>(async () => {});
 
   const fetchStatistics = useCallback(async (showLoading = true) => {
-    if (isFetchingRef.current) return;
+    if (isFetchingRef.current) {
+      pendingRefreshRef.current = true;
+      if (showLoading) pendingLoadingRef.current = true;
+      return;
+    }
     isFetchingRef.current = true;
     if (showLoading) setIsLoading(true);
     try {
@@ -77,8 +85,18 @@ export default function AdminAttendanceStatisticsPage() {
     } finally {
       if (showLoading) setIsLoading(false);
       isFetchingRef.current = false;
+      if (pendingRefreshRef.current) {
+        const showPendingLoading = pendingLoadingRef.current;
+        pendingRefreshRef.current = false;
+        pendingLoadingRef.current = false;
+        window.setTimeout(() => void fetchStatisticsRef.current(showPendingLoading), 0);
+      }
     }
   }, [attendanceRole, currentPage, endDate, search, startDate, toast]);
+
+  useEffect(() => {
+    fetchStatisticsRef.current = fetchStatistics;
+  }, [fetchStatistics]);
 
   useAutoRefresh(() => void fetchStatistics(false));
 
@@ -291,6 +309,7 @@ export default function AdminAttendanceStatisticsPage() {
                       <th className="px-4 py-3.5 text-center">Hadir</th>
                       <th className="px-4 py-3.5 text-center">Izin</th>
                       <th className="px-4 py-3.5 text-center">Tidak hadir (otomatis)</th>
+                      <th className="px-4 py-3.5 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -307,10 +326,11 @@ export default function AdminAttendanceStatisticsPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-3">
-                            {record.profile_photo ? (
-                              <ProtectedProfilePhoto
-                                src={record.profile_photo}
-                                alt={`Foto profil ${record.username}`}
+                            {record.has_profile_photo ? (
+                              <StaffProfilePhoto
+                                userId={record.id}
+                                username={record.username}
+                                photoVersion={record.profile_photo_version}
                                 className="h-9 w-9 rounded-full border border-slate-200 object-cover"
                               />
                             ) : (
@@ -345,6 +365,14 @@ export default function AdminAttendanceStatisticsPage() {
                             <UserX className="h-4 w-4" />
                             {record.absent_days}
                           </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <AttendanceCountEditor
+                            key={record.id}
+                            userId={record.id}
+                            username={record.username}
+                            onSaved={() => void fetchStatistics(true)}
+                          />
                         </td>
                       </tr>
                     ))}

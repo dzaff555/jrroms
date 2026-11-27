@@ -23,7 +23,7 @@ import { formatIndonesianDate, formatIndonesianDateTime } from '@/lib/utils/date
 import { useToast } from '../ui/Toast';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { HeaderClock } from './HeaderClock';
 
 interface InboxWarning {
@@ -471,10 +471,11 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
               onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
               className="flex items-center gap-2.5 p-1.5 pl-2.5 rounded-xl hover:bg-slate-100 transition-all cursor-pointer border border-transparent hover:border-slate-200/60"
             >
-              {user?.profile_photo ? (
-                <ProtectedProfilePhoto
-                  src={user.profile_photo}
-                  alt={`Foto profil ${user.username}`}
+              {user?.has_profile_photo ? (
+                <StaffProfilePhoto
+                  userId={user.id}
+                  username={user.username}
+                  photoVersion={user.profile_photo_version || ''}
                   className="h-8 w-8 rounded-xl border border-slate-200 object-cover shadow-xs"
                 />
               ) : (

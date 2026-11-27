@@ -23,7 +23,8 @@ export interface AttendanceReportRecord {
   status: string;
   attendance_reason: string | null;
   username: string;
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: Date | string;
 }
 
 interface AttendanceReportQuery {
@@ -190,7 +191,8 @@ function getReportSelect(isAbsent: boolean): string {
         'Belum Absen' AS status,
         NULL AS attendance_reason,
         u.username,
-        u.profile_photo
+        u.profile_photo IS NOT NULL AS has_profile_photo,
+        u.updated_at AS profile_photo_version
     `;
   }
 
@@ -207,7 +209,8 @@ function getReportSelect(isAbsent: boolean): string {
       a.status,
       a.attendance_reason,
       u.username,
-      u.profile_photo
+      u.profile_photo IS NOT NULL AS has_profile_photo,
+      u.updated_at AS profile_photo_version
   `;
 }
 

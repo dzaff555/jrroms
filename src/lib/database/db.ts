@@ -17,7 +17,7 @@ const connectionString = parsedDatabaseUrl
     })()
   : undefined;
 
-const DATABASE_SCHEMA_VERSION = 7;
+const DATABASE_SCHEMA_VERSION = 9;
 let pool: Pool | null = null;
 let isInitialized = false;
 let initializationPromise: Promise<{ success: boolean; message: string }> | null = null;
@@ -223,6 +223,24 @@ async function ensureSchema(client: PoolClient) {
     );
     CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(attendance_date);
     CREATE INDEX IF NOT EXISTS idx_attendance_user_date ON attendance(user_id, attendance_date);
+    CREATE TABLE IF NOT EXISTS attendance_count_adjustments (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      attendance_count INTEGER CHECK (attendance_count IS NULL OR attendance_count >= 0),
+      permission_count INTEGER CHECK (permission_count IS NULL OR permission_count >= 0),
+      absence_count INTEGER CHECK (absence_count IS NULL OR absence_count >= 0),
+      attendance_count_delta INTEGER NOT NULL DEFAULT 0,
+      permission_count_delta INTEGER NOT NULL DEFAULT 0,
+      absence_count_delta INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    ALTER TABLE attendance_count_adjustments
+      ALTER COLUMN attendance_count DROP NOT NULL,
+      ALTER COLUMN permission_count DROP NOT NULL,
+      ALTER COLUMN absence_count DROP NOT NULL,
+      ADD COLUMN IF NOT EXISTS attendance_count_delta INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS permission_count_delta INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS absence_count_delta INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS attendance_settings (
       id SMALLINT PRIMARY KEY CHECK (id = 1),
       mode VARCHAR(8) NOT NULL DEFAULT 'AUTO' CHECK (mode IN ('AUTO', 'MANUAL')),
@@ -404,6 +422,9 @@ async function ensureSchema(client: PoolClient) {
     DROP TRIGGER IF EXISTS attendance_record_app_change ON attendance;
     CREATE TRIGGER attendance_record_app_change AFTER INSERT OR UPDATE OR DELETE ON attendance
       FOR EACH ROW EXECUTE FUNCTION record_app_change('attendance');
+    DROP TRIGGER IF EXISTS attendance_count_adjustments_record_app_change ON attendance_count_adjustments;
+    CREATE TRIGGER attendance_count_adjustments_record_app_change AFTER INSERT OR UPDATE OR DELETE ON attendance_count_adjustments
+      FOR EACH ROW EXECUTE FUNCTION record_app_change('users');
     DROP TRIGGER IF EXISTS warnings_record_app_change ON staff_warnings;
     CREATE TRIGGER warnings_record_app_change AFTER INSERT OR UPDATE OR DELETE ON staff_warnings
       FOR EACH ROW EXECUTE FUNCTION record_app_change('warnings');

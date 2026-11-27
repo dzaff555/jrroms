@@ -27,7 +27,7 @@ import { useToast } from '@/components/ui/Toast';
 import { formatIndonesianDate } from '@/lib/utils/date';
 import { ATTENDANCE_ROLES, AuthSession, AttendanceRole, UserRole, UserStatus, isAttendanceRole } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 
 interface AdminUser {
   id: number;
@@ -39,7 +39,8 @@ interface AdminUser {
   created_at?: string;
   last_attendance?: string | null;
   attendance_role?: string | null;
-  profile_photo?: string | null;
+  has_profile_photo?: boolean;
+  profile_photo_version?: string;
   roblox_username?: string | null;
   discord_username?: string | null;
   last_attendance_status?: string | null;
@@ -514,10 +515,11 @@ export default function AdminUsersPage() {
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-2.5">
-                              {u.profile_photo ? (
-                                <ProtectedProfilePhoto
-                                  src={u.profile_photo}
-                                  alt={`Foto profil ${u.username}`}
+                              {u.has_profile_photo ? (
+                                <StaffProfilePhoto
+                                  userId={u.id}
+                                  username={u.username}
+                                  photoVersion={u.profile_photo_version || ''}
                                   className="h-8 w-8 shrink-0 rounded-xl border border-slate-200 object-cover"
                                 />
                               ) : (
@@ -757,10 +759,11 @@ export default function AdminUsersPage() {
             <div className="space-y-4 text-xs">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  {viewUser.profile_photo ? (
-                    <ProtectedProfilePhoto
-                      src={viewUser.profile_photo}
-                      alt={`Foto profil ${viewUser.username}`}
+                  {viewUser.has_profile_photo ? (
+                    <StaffProfilePhoto
+                      userId={viewUser.id}
+                      username={viewUser.username}
+                      photoVersion={viewUser.profile_photo_version || ''}
                       className="h-14 w-14 shrink-0 rounded-full border border-slate-200 object-cover"
                     />
                   ) : (
@@ -778,7 +781,7 @@ export default function AdminUsersPage() {
               </div>
 
               {isLoadingUserDetails && (
-                <p className="text-center text-xs text-slate-500">Memuat foto profil...</p>
+                <p className="text-center text-xs text-slate-500">Memuat detail akun...</p>
               )}
 
               <div className="grid grid-cols-2 gap-3">
@@ -831,8 +834,7 @@ export default function AdminUsersPage() {
                   </span>
                 </div>
               </div>
-
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                 <Button variant="secondary" onClick={() => setViewUser(null)}>
                   Tutup
                 </Button>

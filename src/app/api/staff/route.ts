@@ -17,10 +17,11 @@ export async function GET(request: Request) {
     const limit = Math.min(Math.max(requestedLimit, 1), 50);
     const offset = (page - 1) * limit;
 
-    const countRows = await query<{ total: number }[]>(
-      "SELECT COUNT(*) AS total FROM users WHERE status = 'ACTIVE'"
-    );
-    const totalStaff = countRows[0]?.total || 0;
+    const countRows = includeAll
+      ? []
+      : await query<{ total: number }[]>(
+          "SELECT COUNT(*) AS total FROM users WHERE status = 'ACTIVE'"
+        );
     const records = await query<{
       id: number;
       username: string;
@@ -29,12 +30,14 @@ export async function GET(request: Request) {
       profile_photo: string | null;
       has_profile_photo: boolean;
       profile_photo_version: Date | string;
+      total_staff?: number;
       is_online: number | boolean;
     }[]>(
       `SELECT users.id, users.username, users.role, users.attendance_role,
          ${includePhotos ? 'users.profile_photo' : 'NULL::TEXT'} AS profile_photo,
          users.profile_photo IS NOT NULL AS has_profile_photo,
          users.updated_at AS profile_photo_version,
+         ${includeAll ? 'COUNT(*) OVER() AS total_staff,' : ''}
          CASE WHEN presence.last_seen_at >= CURRENT_TIMESTAMP - INTERVAL 30 SECOND THEN TRUE ELSE FALSE END AS is_online
        FROM users
        LEFT JOIN user_presence AS presence ON presence.user_id = users.id
@@ -42,6 +45,9 @@ export async function GET(request: Request) {
        ORDER BY users.username ASC${includeAll ? '' : ' LIMIT ? OFFSET ?'}`,
       includeAll ? [] : [limit, offset]
     );
+    const totalStaff = includeAll
+      ? Number(records[0]?.total_staff || 0)
+      : Number(countRows[0]?.total || 0);
 
     return NextResponse.json({
       success: true,

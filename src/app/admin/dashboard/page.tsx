@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import {
   Users,
   UserCheck,
@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Eye,
   Calendar,
-  Clock,
   TrendingUp,
   ShieldCheck,
   CheckCircle2,
@@ -29,16 +28,31 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { AttendanceBarChart } from '@/components/charts/AttendanceBarChart';
 import { AttendanceDonutChart } from '@/components/charts/AttendanceDonutChart';
 import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { DashboardStats } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 
+interface AdminAttendanceRecord {
+  user_id: number;
+  username: string;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
+  name: string;
+  discord_username: string;
+  roblox_username: string;
+  attendance_date: string;
+  attendance_time: string;
+  status: string;
+  attendance_reason: string | null;
+  attendance_id: number | null;
+}
+
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<AdminAttendanceRecord[]>([]);
   const [todayDateStr, setTodayDateStr] = useState<string>('');
   const [tableError, setTableError] = useState<string | null>(null);
-  const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<AdminAttendanceRecord | null>(null);
 
   // Filter & Search states for today's table
   const [search, setSearch] = useState('');
@@ -53,7 +67,7 @@ export default function AdminDashboardPage() {
   const isLoadingTableRef = React.useRef(false);
 
   // Fetch Dashboard Statistics
-  const loadStats = async (showLoading = true) => {
+  const loadStats = useCallback(async (showLoading = true) => {
     if (isLoadingStatsRef.current) return;
     isLoadingStatsRef.current = true;
     if (showLoading) setIsLoadingStats(true);
@@ -69,10 +83,10 @@ export default function AdminDashboardPage() {
       if (showLoading) setIsLoadingStats(false);
       isLoadingStatsRef.current = false;
     }
-  };
+  }, []);
 
   // Fetch Today's Monitoring Table
-  const loadAttendanceTable = async (showLoading = true) => {
+  const loadAttendanceTable = useCallback(async (showLoading = true) => {
     if (isLoadingTableRef.current) return;
     isLoadingTableRef.current = true;
     if (showLoading) setIsLoadingTable(true);
@@ -102,15 +116,17 @@ export default function AdminDashboardPage() {
       if (showLoading) setIsLoadingTable(false);
       isLoadingTableRef.current = false;
     }
-  };
+  }, [currentPage, search, statusFilter]);
 
   useEffect(() => {
-    loadStats();
-  }, []);
+    const timer = window.setTimeout(() => void loadStats(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadStats]);
 
   useEffect(() => {
-    loadAttendanceTable();
-  }, [currentPage, statusFilter]);
+    const timer = window.setTimeout(() => void loadAttendanceTable(), search ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [currentPage, loadAttendanceTable, search, statusFilter]);
 
   useAutoRefresh(() => {
     void loadStats(false);
@@ -120,7 +136,7 @@ export default function AdminDashboardPage() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setCurrentPage(1);
-    loadAttendanceTable();
+    setCurrentPage(1);
   };
 
   return (
@@ -472,10 +488,11 @@ export default function AdminDashboardPage() {
                                 className="inline-flex items-center gap-2.5 rounded-lg text-slate-600 transition-colors hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                 aria-label={`Lihat profil ${r.username}`}
                               >
-                                {r.profile_photo ? (
-                                  <ProtectedProfilePhoto
-                                    src={r.profile_photo}
-                                    alt={`Foto profil ${r.username}`}
+                                {r.has_profile_photo ? (
+                                  <StaffProfilePhoto
+                                    userId={r.user_id}
+                                    username={r.username}
+                                    photoVersion={r.profile_photo_version}
                                     className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 object-cover"
                                   />
                                 ) : (

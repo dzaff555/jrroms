@@ -13,7 +13,7 @@ import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
 import { IssueWarningForm } from '@/components/profile/IssueWarningForm';
 import { ProfileContentProtection } from '@/components/profile/ProfileContentProtection';
-import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { formatIndonesianDate, formatIndonesianDateTime } from '@/lib/utils/date';
 
@@ -25,7 +25,8 @@ interface StaffProfile {
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   status: 'ACTIVE' | 'DISABLED';
   attendance_role: string | null;
-  profile_photo: string | null;
+  has_profile_photo: boolean;
+  profile_photo_version: string;
   roblox_username: string | null;
   discord_username: string | null;
   profile_completed: number | boolean;
@@ -68,7 +69,9 @@ export default async function AdminStaffProfilePage({
 
   const attendanceThroughDate = getLastCompletedAttendanceDate();
   const users = await query<StaffProfile[]>(
-    `SELECT u.id, u.username, u.real_name, u.nip, u.role, u.status, u.attendance_role, u.profile_photo,
+    `SELECT u.id, u.username, u.real_name, u.nip, u.role, u.status, u.attendance_role,
+      u.profile_photo IS NOT NULL AS has_profile_photo,
+      u.updated_at AS profile_photo_version,
       u.roblox_username, u.discord_username, u.profile_completed,
       DATE_FORMAT(u.absence_reset_date, '%Y-%m-%d') AS absence_reset_date,
       u.disabled_at,
@@ -119,13 +122,14 @@ export default async function AdminStaffProfilePage({
       ? getLastCompletedAttendanceDate(new Date(staff.disabled_at))
       : null
     : attendanceThroughDate;
-  const missedAttendanceCount = absenceThroughDate
+  const calculatedMissedAttendanceCount = absenceThroughDate
     ? Math.max(
       0,
       countWeekendDaysSince(staff.joined_at, absenceThroughDate, absenceCountStartDate) -
         Number(staff.weekend_attendance_count)
     )
     : 0;
+  const missedAttendanceCount = calculatedMissedAttendanceCount;
   const warnings = await query<StaffWarning[]>(
     `SELECT
        (SELECT COUNT(*) FROM staff_warnings previous
@@ -167,10 +171,11 @@ export default async function AdminStaffProfilePage({
         <ProfileContentProtection>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-col gap-5 bg-gradient-to-r from-[#0F2747] to-[#2563EB] p-6 text-white sm:flex-row sm:items-center">
-              {staff.profile_photo ? (
-                <ProtectedProfilePhoto
-                  src={staff.profile_photo}
-                  alt={`Foto profil ${staff.username}`}
+              {staff.has_profile_photo ? (
+                <StaffProfilePhoto
+                  userId={staff.id}
+                  username={staff.username}
+                  photoVersion={staff.profile_photo_version}
                   className="h-24 w-24 rounded-2xl border-2 border-white/70 object-cover"
                 />
               ) : (
