@@ -1278,7 +1278,7 @@ export function ChatRoom({ currentUserId, currentUserRole }: ChatRoomProps) {
     const pollWhenVisible = () => {
       if (document.visibilityState === 'visible') void loadMessages(controller.signal);
     };
-    const interval = window.setInterval(pollWhenVisible, 15_000);
+    const interval = window.setInterval(pollWhenVisible, 3_000);
     document.addEventListener('visibilitychange', pollWhenVisible);
     window.addEventListener('focus', pollWhenVisible);
 

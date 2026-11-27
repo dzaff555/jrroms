@@ -177,6 +177,7 @@ async function ensureSchema(client: PoolClient) {
     INSERT INTO app_change_versions (category) VALUES
       ('users'), ('attendance'), ('warnings'), ('adminInbox'), ('taskData'), ('appData')
     ON CONFLICT (category) DO NOTHING;
+    DELETE FROM app_change_versions WHERE category = 'chatMessages';
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       username VARCHAR(50) NOT NULL UNIQUE,
@@ -435,6 +436,7 @@ async function ensureSchema(client: PoolClient) {
     DROP TRIGGER IF EXISTS admin_inbox_notifications_record_app_change ON admin_inbox_notifications;
     CREATE TRIGGER admin_inbox_notifications_record_app_change AFTER INSERT OR UPDATE OR DELETE ON admin_inbox_notifications
       FOR EACH ROW EXECUTE FUNCTION record_app_change('adminInbox');
+    DROP TRIGGER IF EXISTS staff_admin_chat_messages_record_app_change ON staff_admin_chat_messages;
     DROP TRIGGER IF EXISTS developer_tasks_record_app_change ON developer_tasks;
     CREATE TRIGGER developer_tasks_record_app_change AFTER INSERT OR UPDATE OR DELETE ON developer_tasks
       FOR EACH ROW EXECUTE FUNCTION record_app_change('taskData');
