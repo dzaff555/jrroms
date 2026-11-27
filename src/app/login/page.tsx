@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { clearCachedRequests } from '@/lib/client-request-cache';
 
 export default function LoginPage() {
   const toast = useToast();
@@ -52,6 +53,7 @@ export default function LoginPage() {
 
       // Redirect according to role
       const redirectUrl = data.data.redirectUrl || '/dashboard';
+      clearCachedRequests();
       window.location.assign(redirectUrl);
     } catch (err: unknown) {
       const errText = err instanceof Error ? err.message : 'Gagal terhubung ke server.';

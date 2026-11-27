@@ -29,6 +29,7 @@ export async function GET(request: Request) {
       attendance_role: string | null;
       profile_photo: string | null;
       has_profile_photo: boolean;
+      has_profile_background: boolean;
       profile_photo_version: Date | string;
       total_staff?: number;
       is_online: number | boolean;
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       `SELECT users.id, users.username, users.role, users.attendance_role,
          ${includePhotos ? 'users.profile_photo' : 'NULL::TEXT'} AS profile_photo,
          users.profile_photo IS NOT NULL AS has_profile_photo,
+         users.profile_background IS NOT NULL AND users.profile_background <> '' AS has_profile_background,
          users.updated_at AS profile_photo_version,
          ${includeAll ? 'COUNT(*) OVER() AS total_staff,' : ''}
          CASE WHEN presence.last_seen_at >= CURRENT_TIMESTAMP - INTERVAL 30 SECOND THEN TRUE ELSE FALSE END AS is_online

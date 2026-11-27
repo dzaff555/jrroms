@@ -39,7 +39,12 @@ export function setMutedChatSenders(userId: number, senderIds: number[]) {
 
 export function getChatNotificationIcon(profilePhoto: string | null) {
   if (!profilePhoto) return undefined;
-  if (!profilePhoto.startsWith('data:image/') || profilePhoto.length <= 180_000) return profilePhoto;
+  if (!profilePhoto.startsWith('data:image/')) {
+    return profilePhoto.startsWith('/')
+      ? new URL(profilePhoto, window.location.origin).toString()
+      : profilePhoto;
+  }
+  if (profilePhoto.length <= 180_000) return profilePhoto;
 
   return new Promise<string | undefined>((resolve) => {
     const image = new window.Image();

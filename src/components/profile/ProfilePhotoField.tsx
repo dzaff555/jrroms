@@ -20,6 +20,7 @@ interface ProfilePhotoFieldProps {
   photo: string;
   onChange: (photo: string) => void | Promise<void>;
   error?: string;
+  compact?: boolean;
 }
 
 function cropImage(imageSource: string, area: CropArea): Promise<string> {
@@ -43,7 +44,7 @@ function cropImage(imageSource: string, area: CropArea): Promise<string> {
   });
 }
 
-export function ProfilePhotoField({ photo, onChange, error }: ProfilePhotoFieldProps) {
+export function ProfilePhotoField({ photo, onChange, error, compact = false }: ProfilePhotoFieldProps) {
   const [cropSource, setCropSource] = useState('');
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -89,26 +90,63 @@ export function ProfilePhotoField({ photo, onChange, error }: ProfilePhotoFieldP
 
   return (
     <>
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
-        {photo ? (
+      <div className={compact
+        ? 'shrink-0'
+        : 'flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center'}>
+        {compact ? (
+          <label
+            title="Klik untuk mengganti foto profil"
+            className="group relative block h-24 w-24 shrink-0 cursor-pointer rounded-full"
+          >
+            {photo ? (
+              <ProtectedProfilePhoto
+                src={photo}
+                alt="Pratinjau foto profil"
+                className="h-full w-full rounded-full border-4 border-white object-cover shadow-lg shadow-slate-200 transition group-hover:brightness-75"
+                loading="eager"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center rounded-full bg-slate-200 text-slate-500 shadow-inner transition group-hover:bg-slate-300">
+                <UserCircle2 className="h-10 w-10" />
+              </span>
+            )}
+            <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-sm transition group-hover:bg-blue-700">
+              <Camera className="h-4 w-4" />
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Pilih foto profil"
+              onChange={handleFileChange}
+            />
+          </label>
+        ) : photo ? (
           <ProtectedProfilePhoto
             src={photo}
             alt="Pratinjau foto profil"
-            className="h-40 w-40 rounded-full border-4 border-white object-cover shadow-lg shadow-slate-200"
+            className="h-40 w-40 shrink-0 rounded-full border-4 border-white object-cover shadow-lg shadow-slate-200"
+            loading="eager"
           />
         ) : (
-          <div className="flex h-40 w-40 items-center justify-center rounded-full bg-slate-200 text-slate-500 shadow-inner">
+          <div className="flex h-40 w-40 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-500 shadow-inner">
             <UserCircle2 className="h-16 w-16" />
           </div>
         )}
 
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300">
-          <Camera className="h-4 w-4 text-blue-600" />
-          {photo ? 'Ganti Foto' : 'Unggah Foto'}
-          <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-        </label>
-        <p className="mt-2 text-[11px] text-slate-500">Foto opsional · pemotongan 1:1 · maks. 2 MB</p>
-        {(error || cropError) && <p className="mt-2 text-xs font-medium text-rose-600">{error || cropError}</p>}
+        {compact ? (
+          (error || cropError) && <p className="ml-3 max-w-48 text-xs font-medium text-rose-600">{error || cropError}</p>
+        ) : (
+          <div className="contents">
+            <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300">
+              <Camera className="h-4 w-4 text-blue-600" />
+              {photo ? 'Ganti Foto Profil' : 'Unggah Foto Profil'}
+              <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+            </label>
+            <p className="mt-2 text-[11px] text-slate-500">Foto opsional · pemotongan 1:1 · maks. 2 MB</p>
+            {(error || cropError) && <p className="mt-2 text-xs font-medium text-rose-600">{error || cropError}</p>}
+          </div>
+        )}
       </div>
 
       <Modal

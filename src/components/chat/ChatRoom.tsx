@@ -1757,7 +1757,11 @@ export function ChatRoom({ currentUserId, currentUserRole }: ChatRoomProps) {
     !isDeveloper && (isOwnMessage(message) || currentUserRole === 'ADMIN');
   const selectedMessages = messages.filter((message) => selectedMessageIds.includes(message.id));
   const getProfileHref = (message: ChatMessage) =>
-    currentUserRole === 'ADMIN' ? `/admin/users/${message.sender_id}` : `/staff/${message.sender_id}`;
+    currentUserRole === 'ADMIN'
+      ? `/admin/users/${message.sender_id}`
+      : currentUserRole === 'DEVELOPER'
+        ? `/developer/staff/${message.sender_id}`
+        : `/staff/${message.sender_id}`;
 
   const handleReply = (message: ChatMessage) => {
     setOpenMessageActionsId(null);
@@ -2691,6 +2695,7 @@ export function ChatRoom({ currentUserId, currentUserRole }: ChatRoomProps) {
                   {(!message.is_sticker || message.media_url) && (
                     <Link
                       href={profileHref}
+                      prefetch={false}
                       aria-label={`Lihat profil ${senderName}`}
                       title={`Lihat profil ${senderName}`}
                       className={`h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-200 text-xs font-bold uppercase text-slate-600 ring-1 ring-slate-300 transition hover:ring-blue-500 dark:bg-slate-700 dark:text-slate-200 dark:ring-slate-600 ${
@@ -2772,6 +2777,7 @@ export function ChatRoom({ currentUserId, currentUserRole }: ChatRoomProps) {
                     {!message.is_sticker && <div className="mb-1 flex items-center gap-1.5">
                       <Link
                         href={profileHref}
+                        prefetch={false}
                         className={`max-w-48 truncate text-xs font-bold hover:underline ${
                           ownMessage ? 'text-blue-50' : 'text-blue-700 dark:text-blue-300'
                         }`}

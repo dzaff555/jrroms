@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
 import { isAttendanceRole } from '@/types';
+import { isValidProfileBackgroundDataUrl } from '@/lib/profile/background';
+import { getProfileImageVersion } from '@/lib/profile/image-version';
 
 export async function GET() {
   try {
@@ -21,11 +23,13 @@ export async function GET() {
       nip: string | null;
       attendance_role: string | null;
       profile_photo: string | null;
+      has_profile_background: boolean | number;
+      updated_at: Date | string;
       roblox_username: string | null;
       discord_username: string | null;
       profile_completed: boolean;
     }[]>(
-      'SELECT id, username, role, real_name, nip, attendance_role, profile_photo, roblox_username, discord_username, profile_completed FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, username, role, real_name, nip, attendance_role, profile_photo, profile_background IS NOT NULL AS has_profile_background, updated_at, roblox_username, discord_username, profile_completed FROM users WHERE id = ? LIMIT 1',
       [session.id]
     );
 
@@ -44,6 +48,9 @@ export async function GET() {
         nip: user.nip || null,
         attendance_role: user.attendance_role || 'CSOT',
         profile_photo: user.profile_photo || '',
+        profile_background_preview: user.has_profile_background
+          ? `/api/staff/${user.id}/background?v=${encodeURIComponent(getProfileImageVersion(user.updated_at))}`
+          : '',
         roblox_username: user.roblox_username || '',
         discord_username: user.discord_username || '',
         profile_completed: Boolean(user.profile_completed),
@@ -71,6 +78,20 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const profile_photo = typeof body.profile_photo === 'string' ? body.profile_photo.trim() : '';
+    const hasProfileBackground = Object.hasOwn(body, 'profile_background');
+    const profile_background = typeof body.profile_background === 'string'
+      ? body.profile_background.trim()
+      : '';
+
+    if (hasProfileBackground && body.profile_background !== '' && (
+      !profile_background ||
+      !isValidProfileBackgroundDataUrl(profile_background)
+    )) {
+      return NextResponse.json(
+        { success: false, error: 'Background profil harus berupa JPG, PNG, atau WebP dengan ukuran maksimal 2MB.' },
+        { status: 400 }
+      );
+    }
 
     if (session.role === 'ADMIN') {
       const username = typeof body.username === 'string' ? body.username.trim() : '';
@@ -112,14 +133,27 @@ export async function POST(request: Request) {
         );
       }
 
-      await query(
-        'UPDATE users SET username = ?, profile_photo = ?, roblox_username = ?, discord_username = ? WHERE id = ?',
-        [username, profile_photo || null, roblox_username || null, discord_username || null, session.id]
-      );
+      if (hasProfileBackground) {
+        await query(
+          'UPDATE users SET username = ?, profile_photo = ?, profile_background = ?, roblox_username = ?, discord_username = ? WHERE id = ?',
+          [username, profile_photo || null, profile_background || null, roblox_username || null, discord_username || null, session.id]
+        );
+      } else {
+        await query(
+          'UPDATE users SET username = ?, profile_photo = ?, roblox_username = ?, discord_username = ? WHERE id = ?',
+          [username, profile_photo || null, roblox_username || null, discord_username || null, session.id]
+        );
+      }
       return NextResponse.json({
         success: true,
         message: 'Biodata administrator berhasil diperbarui.',
-        data: { username, profile_photo, roblox_username, discord_username },
+        data: {
+          username,
+          profile_photo,
+          ...(hasProfileBackground ? { profile_background } : {}),
+          roblox_username,
+          discord_username,
+        },
       });
     }
 
@@ -167,11 +201,19 @@ export async function POST(request: Request) {
     }
     const completedValue = profileCompletedType === 'boolean' ? 'TRUE' : '1';
 
-    await query(
-      `UPDATE users SET profile_photo = ?, attendance_role = ?, roblox_username = ?,
-       discord_username = ?, profile_completed = ${completedValue} WHERE id = ?`,
-      [profile_photo || null, attendanceRole, roblox_username, discord_username, session.id]
-    );
+    if (hasProfileBackground) {
+      await query(
+        `UPDATE users SET profile_photo = ?, profile_background = ?, attendance_role = ?, roblox_username = ?,
+         discord_username = ?, profile_completed = ${completedValue} WHERE id = ?`,
+        [profile_photo || null, profile_background || null, attendanceRole, roblox_username, discord_username, session.id]
+      );
+    } else {
+      await query(
+        `UPDATE users SET profile_photo = ?, attendance_role = ?, roblox_username = ?,
+         discord_username = ?, profile_completed = ${completedValue} WHERE id = ?`,
+        [profile_photo || null, attendanceRole, roblox_username, discord_username, session.id]
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -179,6 +221,7 @@ export async function POST(request: Request) {
       data: {
         profile_photo,
         attendance_role: attendanceRole,
+        ...(hasProfileBackground ? { profile_background } : {}),
         roblox_username,
         discord_username,
         profile_completed: true,

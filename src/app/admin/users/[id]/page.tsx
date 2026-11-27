@@ -5,17 +5,20 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
+  Gamepad2,
+  MessageCircle,
   ShieldCheck,
   UserRound,
   XCircle,
 } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
-import { IssueWarningForm } from '@/components/profile/IssueWarningForm';
 import { ProfileContentProtection } from '@/components/profile/ProfileContentProtection';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
+import { StaffProfileBackground } from '@/components/profile/StaffProfileBackground';
+import { StaffHistoryPanel } from '@/components/profile/StaffHistoryPanel';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
-import { formatIndonesianDate, formatIndonesianDateTime } from '@/lib/utils/date';
+import { formatIndonesianDate } from '@/lib/utils/date';
 
 interface StaffProfile {
   id: number;
@@ -26,6 +29,7 @@ interface StaffProfile {
   status: 'ACTIVE' | 'DISABLED';
   attendance_role: string | null;
   has_profile_photo: boolean;
+  has_profile_background: boolean;
   profile_photo_version: string;
   roblox_username: string | null;
   discord_username: string | null;
@@ -71,6 +75,7 @@ export default async function AdminStaffProfilePage({
   const users = await query<StaffProfile[]>(
     `SELECT u.id, u.username, u.real_name, u.nip, u.role, u.status, u.attendance_role,
       u.profile_photo IS NOT NULL AS has_profile_photo,
+      u.profile_background IS NOT NULL AND u.profile_background <> '' AS has_profile_background,
       u.updated_at AS profile_photo_version,
       u.roblox_username, u.discord_username, u.profile_completed,
       DATE_FORMAT(u.absence_reset_date, '%Y-%m-%d') AS absence_reset_date,
@@ -157,196 +162,186 @@ export default async function AdminStaffProfilePage({
     )
     : [];
 
-  return (
-    <>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <Link
-          href="/admin/users"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Kembali ke Kelola Pengguna
-        </Link>
+  const systemRole = staff.role === 'ADMIN'
+    ? 'Administrator'
+    : staff.role === 'DEVELOPER'
+      ? 'Developer'
+      : 'Pengguna';
+  const warningPermission = staff.status !== 'ACTIVE'
+    ? 'Akun nonaktif tidak dapat diberi peringatan.'
+    : session.id === staff.id
+      ? 'Anda tidak dapat memberi peringatan pada akun sendiri.'
+      : '';
 
-        <ProfileContentProtection>
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-5 bg-gradient-to-r from-[#0F2747] to-[#2563EB] p-6 text-white sm:flex-row sm:items-center">
+  return (
+    <div className="w-full space-y-5">
+      <Link
+        href="/admin/users"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-blue-600"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Kembali ke Kelola Pengguna
+      </Link>
+
+      <ProfileContentProtection>
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="relative">
+            <StaffProfileBackground
+              userId={staff.id}
+              hasBackground={staff.has_profile_background}
+              version={staff.profile_photo_version}
+              className="h-48 sm:h-56"
+            />
+            <div className="absolute inset-x-0 bottom-0 flex items-end gap-4 px-5 pb-5 sm:px-7">
               {staff.has_profile_photo ? (
                 <StaffProfilePhoto
                   userId={staff.id}
                   username={staff.username}
                   photoVersion={staff.profile_photo_version}
-                  className="h-24 w-24 rounded-2xl border-2 border-white/70 object-cover"
+                  hasBackground={staff.has_profile_background}
+                  className="h-24 w-24 shrink-0 rounded-full border-4 border-white bg-slate-200 object-cover shadow-lg"
                 />
               ) : (
-                <div className="flex h-24 w-24 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/10 text-3xl font-bold">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-700 text-3xl font-bold text-white shadow-lg">
                   {staff.username.charAt(0).toUpperCase()}
                 </div>
               )}
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-blue-200">Profil Staf</p>
-                <h1 className="mt-1 text-2xl font-extrabold">{staff.username}</h1>
-                {staff.role === 'USER' && (
-                  <p className="mt-1 text-sm text-blue-100">{staff.attendance_role || 'Peran belum ditentukan'}</p>
-                )}
+              <div className="min-w-0 flex-1 pb-1 text-white">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-100">Profil Pengguna</p>
+                <h1 className="mt-1 truncate text-xl font-extrabold sm:text-2xl">{staff.username}</h1>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {staff.role === 'USER' && (
+                    <span className="rounded-full bg-blue-500/30 px-2.5 py-1 text-[11px] font-semibold text-blue-50">
+                      {staff.attendance_role || 'Peran belum ditentukan'}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    {systemRole}
+                  </span>
+                </div>
               </div>
-              <span className={`sm:ml-auto rounded-full px-3 py-1 text-xs font-bold ${staff.status === 'ACTIVE' ? 'bg-emerald-400/20 text-emerald-100' : 'bg-rose-400/20 text-rose-100'}`}>
+              <span className={`mb-1 hidden shrink-0 rounded-full px-3 py-1.5 text-xs font-bold sm:inline-flex ${staff.status === 'ACTIVE' ? 'bg-emerald-400/20 text-emerald-100' : 'bg-rose-400/20 text-rose-100'}`}>
                 {staff.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
               </span>
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 sm:p-6">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+          <div className="px-5 pb-5 pt-4 sm:px-7 sm:pb-7">
+            <span className={`mb-4 inline-flex rounded-full px-3 py-1.5 text-xs font-bold sm:hidden ${staff.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+              {staff.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
+            </span>
+
+            {staff.role !== 'ADMIN' && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  {
+                    label: 'Hadir',
+                    value: Number(staff.attendance_count),
+                    icon: <CheckCircle2 className="h-4 w-4" />,
+                    color: 'text-emerald-600',
+                    background: 'bg-emerald-50',
+                  },
+                  {
+                    label: 'Izin',
+                    value: Number(staff.permission_count),
+                    icon: <CalendarDays className="h-4 w-4" />,
+                    color: 'text-amber-600',
+                    background: 'bg-amber-50',
+                  },
+                  {
+                    label: 'Tidak Hadir',
+                    value: missedAttendanceCount,
+                    icon: <XCircle className="h-4 w-4" />,
+                    color: 'text-rose-600',
+                    background: 'bg-rose-50',
+                  },
+                  {
+                    label: 'Peringatan',
+                    value: Number(staff.warning_count),
+                    icon: <AlertTriangle className="h-4 w-4" />,
+                    color: 'text-orange-600',
+                    background: 'bg-orange-50',
+                  },
+                ].map((stat) => (
+                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+                    <div className="flex items-center gap-2">
+                      <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${stat.background} ${stat.color}`}>
+                        {stat.icon}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500">{stat.label}</span>
+                    </div>
+                    <p className="mt-3 text-2xl font-extrabold text-slate-900">{stat.value}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                   <UserRound className="h-4 w-4" /> Nama Asli
                 </div>
                 <p className="mt-2 break-words text-sm font-bold text-slate-800">{staff.real_name || 'Belum diisi'}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                   <UserRound className="h-4 w-4" /> NIP
                 </div>
                 <p className="mt-2 break-words text-sm font-bold text-slate-800">{staff.nip || 'Belum ditetapkan admin'}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                   <ShieldCheck className="h-4 w-4" /> Peran Sistem
                 </div>
-                <p className="mt-2 text-sm font-bold text-slate-800">
-                  {staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : 'Pengguna'}
-                </p>
+                <p className="mt-2 text-sm font-bold text-slate-800">{systemRole}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                  <UserRound className="h-4 w-4" /> Nama pengguna Roblox
+                  <Gamepad2 className="h-4 w-4" /> Nama pengguna Roblox
                 </div>
                 <p className="mt-2 break-words text-sm font-bold text-slate-800">{staff.roblox_username || '-'}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                  <UserRound className="h-4 w-4" /> Nama pengguna Discord
+                  <MessageCircle className="h-4 w-4" /> Nama pengguna Discord
                 </div>
                 <p className="mt-2 break-words text-sm font-bold text-slate-800">{staff.discord_username || '-'}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                   <CalendarDays className="h-4 w-4" /> Terdaftar Sejak
                 </div>
-                <p className="mt-2 text-sm font-bold text-slate-800">{staff.created_at}</p>
+                <p className="mt-2 text-sm font-bold text-slate-800">
+                  {formatIndonesianDate(staff.created_at.slice(0, 10))} · {staff.created_at.slice(11, 16)}
+                </p>
               </div>
               {staff.role === 'USER' && (
-                <>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                      <CalendarDays className="h-4 w-4" /> Absensi Terakhir
-                    </div>
-                    <p className="mt-2 text-sm font-bold text-slate-800">
-                      {staff.last_attendance
-                        ? `${formatIndonesianDate(staff.last_attendance)} · ${staff.last_attendance_status || 'Tercatat'}`
-                        : 'Belum Absen'}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Total Hadir
-                    </div>
-                    <p className="mt-2 text-2xl font-extrabold text-slate-800">{Number(staff.attendance_count)}</p>
-                    <p className="mt-1 text-xs text-slate-500">kali tercatat hadir</p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                      <CalendarDays className="h-4 w-4 text-amber-600" /> Total Izin
-                    </div>
-                    <p className="mt-2 text-2xl font-extrabold text-slate-800">{Number(staff.permission_count)}</p>
-                    <p className="mt-1 text-xs text-slate-500">kali tercatat izin</p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                      <XCircle className="h-4 w-4 text-rose-600" /> Tidak Hadir
-                    </div>
-                    <p className="mt-2 text-2xl font-extrabold text-slate-800">{missedAttendanceCount}</p>
-                    <p className="mt-1 text-xs text-slate-500">hari Jumat–Minggu tanpa catatan hadir</p>
-                  </div>
-                </>
-              )}
-              {staff.role !== 'ADMIN' && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" /> Peringatan
+                    <CalendarDays className="h-4 w-4" /> Absensi Terakhir
                   </div>
-                  <p className="mt-2 text-2xl font-extrabold text-slate-800">{Number(staff.warning_count)}</p>
-                  <p className="mt-1 text-xs text-slate-500">kali diperingatkan oleh admin</p>
+                  <p className="mt-2 text-sm font-bold text-slate-800">
+                    {staff.last_attendance
+                      ? `${formatIndonesianDate(staff.last_attendance)} · ${staff.last_attendance_status || 'Tercatat'}`
+                      : 'Belum Absen'}
+                  </p>
                 </div>
               )}
             </div>
-          </section>
-        </ProfileContentProtection>
+          </div>
+        </section>
+      </ProfileContentProtection>
 
-        {staff.role !== 'ADMIN' && (
-          <>
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-extrabold text-slate-900">Riwayat Izin</h2>
-              {permissions.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">Belum ada catatan izin.</p>
-              ) : (
-                <ul className="mt-4 divide-y divide-slate-100">
-                  {permissions.map((permission, index) => (
-                    <li key={`${permission.attendance_date}-${index}`} className="py-3 first:pt-0 last:pb-0">
-                      <p className="text-sm font-semibold text-slate-800">
-                        {formatIndonesianDate(permission.attendance_date)}
-                      </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
-                        {permission.attendance_reason || 'Alasan tidak tersedia.'}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {Number(staff.permission_count) > permissions.length && (
-                <p className="mt-3 text-xs text-slate-500">
-                  Menampilkan {permissions.length} dari {Number(staff.permission_count)} catatan izin terbaru.
-                </p>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-extrabold text-slate-900">Beri Peringatan</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Setiap peringatan akan tersimpan di riwayat profil dan menambah total peringatan.
-              </p>
-              {staff.status !== 'ACTIVE' ? (
-                <p className="mt-4 text-sm text-slate-500">Akun nonaktif tidak dapat diberi peringatan.</p>
-              ) : session.id === staff.id ? (
-                <p className="mt-4 text-sm text-slate-500">Anda tidak dapat memberi peringatan pada akun sendiri.</p>
-              ) : (
-                <div className="mt-4">
-                  <IssueWarningForm userId={staff.id} />
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-extrabold text-slate-900">Riwayat Peringatan</h2>
-              {warnings.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">Belum ada peringatan.</p>
-              ) : (
-                <ul className="mt-4 divide-y divide-slate-100">
-                  {warnings.map((warning, index) => (
-                    <li key={`${warning.warning_date}-${warning.warning_time}-${index}`} className="py-3 first:pt-0 last:pb-0">
-                      <p className="text-sm font-semibold text-slate-800">Peringatan - {warning.warning_number}</p>
-                      <p className="mt-1 text-sm text-slate-700">{warning.reason}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {formatIndonesianDateTime(warning.warning_date, warning.warning_time)} · Oleh {warning.issued_by_username || 'Administrator'}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-
-      </div>
-    </>
+      {staff.role !== 'ADMIN' && (
+        <StaffHistoryPanel
+          permissions={permissions}
+          warnings={warnings}
+          permissionCount={Number(staff.permission_count)}
+          warningCount={Number(staff.warning_count)}
+          userId={staff.id}
+          warningPermission={warningPermission}
+        />
+      )}
+    </div>
   );
 }

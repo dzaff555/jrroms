@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
+import { clearCachedRequests } from '@/lib/client-request-cache';
 
 const REFRESH_INTERVAL_MS = 30_000;
 export const AUTO_REFRESH_EVENT = 'app:auto-refresh';
@@ -50,6 +51,7 @@ export function AutoRefresh() {
     let isChecking = false;
 
     const refreshAllData = () => {
+      clearCachedRequests();
       router.refresh();
       window.dispatchEvent(new Event(AUTO_REFRESH_EVENT));
     };
@@ -82,6 +84,7 @@ export function AutoRefresh() {
         const dataChanged = currentVersion !== null && currentVersion !== result.version;
 
         if (routeRoleMismatch) {
+          clearCachedRequests();
           router.replace(getRoleDestination(result.role, currentPath));
         } else if (!attendanceWindowClosed && (forceRefresh || dataChanged)) {
           refreshAllData();

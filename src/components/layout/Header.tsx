@@ -25,6 +25,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { HeaderClock } from './HeaderClock';
+import { clearCachedRequests } from '@/lib/client-request-cache';
 
 interface InboxWarning {
   id: number;
@@ -226,6 +227,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
+      clearCachedRequests();
       toast.info('Berhasil Keluar', 'Sampai jumpa kembali!');
       router.push('/login');
       router.refresh();
@@ -237,6 +239,8 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
   // Compute breadcrumb title
   const getPageTitle = () => {
     if (pathname.startsWith('/admin/profile')) return 'Profil / Biodata';
+    if (pathname.startsWith('/developer/profile')) return 'Profil / Biodata';
+    if (pathname.startsWith('/developer/staff')) return 'Profil Staf';
     if (pathname.startsWith('/admin/attendance-statistics')) return 'Statistik Absensi';
     if (pathname.startsWith('/admin/reports')) return 'Laporan Absensi';
     if (pathname.startsWith('/admin/users')) return 'Manajemen Pengguna';
@@ -249,7 +253,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
   };
 
   return (
-    <header className="sticky top-0 z-20 h-18 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between transition-all">
+    <header className="sticky top-0 z-20 h-18 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between transition-colors">
       {/* Left: Mobile Hamburger & Breadcrumb */}
       <div className="flex items-center gap-3">
         {showMenuButton && (
@@ -476,6 +480,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
                   userId={user.id}
                   username={user.username}
                   photoVersion={user.profile_photo_version || ''}
+                  hasBackground={Boolean(user.has_profile_background)}
                   className="h-8 w-8 rounded-xl border border-slate-200 object-cover shadow-xs"
                 />
               ) : (
@@ -517,7 +522,11 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
 
               {user && (
                 <Link
-                  href={user.role === 'ADMIN' ? '/admin/profile' : '/profile'}
+                  href={user.role === 'ADMIN'
+                    ? '/admin/profile'
+                    : user.role === 'DEVELOPER'
+                      ? '/developer/profile'
+                      : '/profile'}
                   onClick={() => setProfileDropdownOpen(false)}
                   className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors"
                 >

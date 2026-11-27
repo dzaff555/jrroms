@@ -93,7 +93,7 @@ export function AppLayout({ children, user, showSidebar = true, showUserMenu = t
           isChatPage
             ? 'min-h-0 max-w-none overflow-hidden p-0'
             : 'mx-auto max-w-7xl p-4 sm:p-6 lg:p-8'
-        } animate-fade-in`}>
+        }`}>
           {children}
         </main>
       </div>

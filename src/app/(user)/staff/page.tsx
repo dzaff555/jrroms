@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
 import { query } from '@/lib/database/db';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
+import { prefetchProfileImages } from '@/lib/profile/image-prefetch';
 
 interface StaffCard {
   id: number;
@@ -9,6 +10,7 @@ interface StaffCard {
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   attendance_role: string | null;
   has_profile_photo: boolean;
+  has_profile_background: boolean;
   profile_photo_version: string;
 }
 
@@ -28,6 +30,7 @@ export default async function StaffDirectoryPage({
     query<StaffCard[]>(
       `SELECT id, username, role, attendance_role,
          profile_photo IS NOT NULL AS has_profile_photo,
+         profile_background IS NOT NULL AND profile_background <> '' AS has_profile_background,
          updated_at AS profile_photo_version
        FROM users WHERE status = 'ACTIVE'
        ORDER BY username ASC LIMIT ? OFFSET ?`,
@@ -66,6 +69,15 @@ export default async function StaffDirectoryPage({
               <Link
                 key={member.id}
                 href={`/staff/${member.id}`}
+                prefetch={false}
+                onPointerEnter={() => prefetchProfileImages(member.id, member.profile_photo_version, {
+                  hasPhoto: member.has_profile_photo,
+                  hasBackground: member.has_profile_background ?? false,
+                })}
+                onFocus={() => prefetchProfileImages(member.id, member.profile_photo_version, {
+                  hasPhoto: member.has_profile_photo,
+                  hasBackground: member.has_profile_background ?? false,
+                })}
                 className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 transition-colors hover:bg-slate-50"
               >
                 {member.has_profile_photo ? (
@@ -73,6 +85,7 @@ export default async function StaffDirectoryPage({
                     userId={member.id}
                     username={member.username}
                     photoVersion={member.profile_photo_version}
+                    hasBackground={member.has_profile_background}
                     className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover"
                   />
                 ) : (

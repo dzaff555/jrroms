@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, UserCircle2, ShieldCheck } from 'lucide-react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { ProfileForm, ProfileFormValues } from '@/components/profile/ProfileForm';
+import { Modal } from '@/components/ui/Modal';
 import { AuthSession } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { PasswordInput } from '@/components/ui/PasswordInput';
@@ -16,12 +17,112 @@ export default function ProfilePage() {
   const [user, setUser] = useState<AuthSession | null>(null);
   const [realName, setRealName] = useState('');
   const [nip, setNip] = useState<string | null>(null);
+  const [profileBackgroundUrl, setProfileBackgroundUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isProfileDirty, setIsProfileDirty] = useState(false);
+  const [isLeaveConfirmationOpen, setIsLeaveConfirmationOpen] = useState(false);
+  const pendingExit = useRef<
+    | { type: 'link'; href: string }
+    | { type: 'logout'; button: HTMLButtonElement }
+    | null
+  >(null);
+  const hasUnsavedChanges = isProfileDirty || Boolean(
+    currentPassword || newPassword || confirmNewPassword
+  );
+  const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+  const allowNextClickRef = useRef(false);
+
+  useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      if (allowNextClickRef.current) {
+        allowNextClickRef.current = false;
+        return;
+      }
+      if (!hasUnsavedChangesRef.current || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const link = target.closest<HTMLAnchorElement>('a[href]');
+      if (link && !link.hasAttribute('download') &&
+        (!link.target || link.target === '_self')) {
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin === window.location.origin &&
+          destination.pathname !== window.location.pathname) {
+          event.preventDefault();
+          event.stopPropagation();
+          pendingExit.current = {
+            type: 'link',
+            href: `${destination.pathname}${destination.search}${destination.hash}`,
+          };
+          setIsLeaveConfirmationOpen(true);
+          return;
+        }
+      }
+
+      const button = target.closest<HTMLButtonElement>('button');
+      if (button && (
+        button.title.trim().toLowerCase() === 'keluar' ||
+        button.textContent?.trim().toLowerCase() === 'keluar' ||
+        button.textContent?.trim().toLowerCase() === 'logout'
+      )) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        pendingExit.current = { type: 'logout', button };
+        setIsLeaveConfirmationOpen(true);
+      }
+    };
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChangesRef.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    document.addEventListener('click', handleClick, true);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      document.removeEventListener('click', handleClick, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
+  const continueEditing = () => {
+    pendingExit.current = null;
+    setIsLeaveConfirmationOpen(false);
+  };
+
+  const leaveWithoutSaving = () => {
+    const exit = pendingExit.current;
+    pendingExit.current = null;
+    setIsLeaveConfirmationOpen(false);
+
+    if (exit?.type === 'logout') {
+      allowNextClickRef.current = true;
+      exit.button.click();
+      return;
+    }
+
+    hasUnsavedChangesRef.current = false;
+    setIsProfileDirty(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+
+    if (exit?.type === 'link') {
+      router.push(exit.href);
+    }
+  };
 
   useAutoRefresh(() => {
     void (async () => {
@@ -34,6 +135,7 @@ export default function ProfilePage() {
         const profileResponse = await fetch('/api/profile', { cache: 'no-store' });
         const profileData = await profileResponse.json();
         if (profileResponse.ok && profileData.success) {
+          setProfileBackgroundUrl(profileData.data.profile_background_preview || '');
           if (data.data.role !== 'ADMIN') {
             setRealName(profileData.data.real_name || '');
           }
@@ -64,6 +166,7 @@ export default function ProfilePage() {
         if (data.data.role !== 'ADMIN') {
           setRealName(profileData.data.real_name || '');
         }
+        setProfileBackgroundUrl(profileData.data.profile_background_preview || '');
         setNip(profileData.data.nip || null);
       } catch (error: unknown) {
         console.error('Failed to load profile:', error);
@@ -76,7 +179,7 @@ export default function ProfilePage() {
     return () => window.clearTimeout(timer);
   }, [router]);
 
-  const handleSubmit = async (values: ProfileFormValues) => {
+  const handleSubmit = async (values: ProfileFormValues): Promise<boolean> => {
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/profile', {
@@ -88,7 +191,7 @@ export default function ProfilePage() {
       const data = await res.json();
       if (!res.ok || !data.success) {
         toast.error('Gagal Menyimpan', data.error || 'Tidak dapat memperbarui biodata.');
-        return;
+        return false;
       }
 
       toast.success('Biodata Diperbarui', 'Perubahan profil berhasil disimpan.');
@@ -100,13 +203,18 @@ export default function ProfilePage() {
           roblox_username: values.roblox_username || null,
           discord_username: values.discord_username || null,
         } : currentUser);
+        if (Object.hasOwn(values, 'profile_background')) {
+          setProfileBackgroundUrl(values.profile_background || '');
+        }
         router.refresh();
       } else {
-        router.push('/dashboard');
+        router.push(user?.role === 'DEVELOPER' ? '/developer/tasks' : '/dashboard');
       }
+      return true;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan profil.';
       toast.error('Gagal', message);
+      return false;
     } finally {
       setIsSubmitting(false);
     }
@@ -154,65 +262,74 @@ export default function ProfilePage() {
     );
   }
 
+  const isAdmin = user?.role === 'ADMIN';
+
   return (
     <>
-      <div className="mx-auto max-w-4xl space-y-6 py-2">
-        <div className="rounded-3xl bg-gradient-to-r from-slate-800 via-slate-900 to-blue-900 p-6 text-white shadow-xl shadow-slate-900/10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-sm">
-              <UserCircle2 className="h-6 w-6 text-blue-200" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Profil</p>
-              <h1 className="text-2xl font-extrabold tracking-tight">Biodata Pengguna</h1>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-          <div className="mb-6 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-blue-800">
-            <ShieldCheck className="h-5 w-5" />
-            <p className="text-xs font-medium sm:text-sm">
-              {user?.role === 'ADMIN'
-                ? 'Perbarui nama pengguna admin, foto profil, dan username Discord serta Roblox di sini.'
-                : 'Foto profil, nama pengguna Roblox, dan nama pengguna Discord dapat diubah. Nama asli dan NIP tidak dapat diubah dari halaman ini.'}
-            </p>
-          </div>
-
-          {user?.role !== 'ADMIN' && (
-            <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nama Asli</p>
-                <p className="mt-1 break-words text-sm font-bold text-slate-800">
-                  {realName || 'Belum ditetapkan administrator'}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">NIP</p>
-                <p className="mt-1 break-words text-sm font-bold text-slate-800">
-                  {nip || 'Belum ditetapkan administrator'}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">NIP hanya dapat diubah oleh administrator.</p>
-              </div>
-            </div>
-          )}
-
+      <div className="w-full space-y-6 py-2">
+        {isAdmin ? (
           <ProfileForm
             initialValues={{
               profile_photo: user?.profile_photo || '',
+              profile_background_preview: profileBackgroundUrl,
               attendance_role: user?.attendance_role || 'CSOT',
               roblox_username: user?.roblox_username || '',
               discord_username: user?.discord_username || '',
               username: user?.username || '',
             }}
             onSubmit={handleSubmit}
+            onDirtyChange={setIsProfileDirty}
             isSubmitting={isSubmitting}
             submitLabel="Simpan Perubahan"
-            showRole={user?.role !== 'ADMIN'}
-            showUsername={user?.role === 'ADMIN'}
-            requireSocials={user?.role !== 'ADMIN'}
+            showUsername
           />
-        </div>
+        ) : (
+          <ProfileForm
+            initialValues={{
+              profile_photo: user?.profile_photo || '',
+              profile_background_preview: profileBackgroundUrl,
+              attendance_role: user?.attendance_role || 'CSOT',
+              roblox_username: user?.roblox_username || '',
+              discord_username: user?.discord_username || '',
+              username: user?.username || '',
+            }}
+            onSubmit={handleSubmit}
+            onDirtyChange={setIsProfileDirty}
+            isSubmitting={isSubmitting}
+            submitLabel="Simpan Perubahan"
+            showRole={false}
+            showProfileHeader
+            profileRoleLabels={user?.role === 'DEVELOPER'
+              ? ['Developer']
+              : [user?.attendance_role || 'Peran belum ditentukan', 'Pengguna']}
+            requireSocials
+          >
+            <div className="space-y-5">
+              <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-blue-800">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
+                <p className="text-xs font-medium sm:text-sm">
+                  Foto profil, nama pengguna Roblox, dan nama pengguna Discord dapat diubah. Nama asli, NIP, dan peran hanya dapat diubah oleh administrator.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nama Asli</p>
+                  <p className="mt-1 break-words text-sm font-bold text-slate-800">
+                    {realName || 'Belum ditetapkan administrator'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">NIP</p>
+                  <p className="mt-1 break-words text-sm font-bold text-slate-800">
+                    {nip || 'Belum ditetapkan administrator'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">NIP hanya dapat diubah oleh administrator.</p>
+                </div>
+              </div>
+            </div>
+          </ProfileForm>
+        )}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
           <div className="mb-6">
@@ -226,14 +343,14 @@ export default function ProfilePage() {
           </div>
 
           <form onSubmit={handleChangePassword} className="space-y-4">
-            <PasswordInput
-              label="Kata Sandi Saat Ini"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              required
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <PasswordInput
+                label="Kata Sandi Saat Ini"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                required
+              />
               <PasswordInput
                 label="Kata Sandi Baru"
                 autoComplete="new-password"
@@ -259,6 +376,22 @@ export default function ProfilePage() {
           </form>
         </section>
       </div>
+      <Modal
+        isOpen={isLeaveConfirmationOpen}
+        onClose={continueEditing}
+        title="Perubahan belum di simpan"
+        description="Perubahan belum di simpan, apakah anda ingin melanjutkan?"
+        maxWidth="md"
+      >
+        <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+          <Button type="button" variant="outline" onClick={continueEditing}>
+            Lanjutkan Mengedit
+          </Button>
+          <Button type="button" variant="danger" onClick={leaveWithoutSaving}>
+            Tidak Melanjutkan
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

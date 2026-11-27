@@ -27,7 +27,7 @@ function HeaderClockComponent() {
       </div>
       <span className="text-slate-300">|</span>
       <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-        <Clock className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+        <Clock className="w-3.5 h-3.5 text-blue-600" />
         <span>{currentTime || '00:00:00 WIB'}</span>
       </div>
     </div>

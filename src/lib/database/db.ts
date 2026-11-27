@@ -17,7 +17,7 @@ const connectionString = parsedDatabaseUrl
     })()
   : undefined;
 
-const DATABASE_SCHEMA_VERSION = 9;
+const DATABASE_SCHEMA_VERSION = 10;
 let pool: Pool | null = null;
 let isInitialized = false;
 let initializationPromise: Promise<{ success: boolean; message: string }> | null = null;
@@ -190,6 +190,7 @@ async function ensureSchema(client: PoolClient) {
       attendance_role VARCHAR(40) NOT NULL DEFAULT 'CSOT',
       absence_reset_date DATE,
       profile_photo TEXT,
+      profile_background TEXT,
       roblox_username VARCHAR(100),
       discord_username VARCHAR(100),
       profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
@@ -461,6 +462,7 @@ async function ensureSchema(client: PoolClient) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_at TIMESTAMPTZ;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS absence_reset_date DATE;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_background TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS roblox_username VARCHAR(100);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_username VARCHAR(100);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_completed BOOLEAN NOT NULL DEFAULT FALSE;

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { clearCachedRequests, fetchCachedRequest } from '@/lib/client-request-cache';
 
 interface TaskFile {
   id: number;
@@ -81,9 +82,15 @@ export default function DeveloperTaskUploadPage() {
 
   const loadTasks = useCallback(async () => {
     try {
-      const response = await fetch('/api/developer/tasks', { cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok || !result.success) {
+      const result = await fetchCachedRequest('/api/developer/tasks', async () => {
+        const response = await fetch('/api/developer/tasks', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Gagal memuat tugas.');
+        }
+        return data;
+      });
+      if (!result.success) {
         throw new Error(result.error || 'Gagal memuat tugas.');
       }
       setTasks(result.data.tasks as DeveloperTask[]);
@@ -164,9 +171,11 @@ export default function DeveloperTaskUploadPage() {
         `${files.length} berkas berhasil dikirim. Tugas ditandai selesai dan pengunggahan berikutnya dikunci.`
       );
       if (fileInput.current) fileInput.current.value = '';
+      clearCachedRequests();
       await loadTasks();
     } catch (error: unknown) {
       toast.error('Pengunggahan gagal', error instanceof Error ? error.message : 'Terjadi kesalahan saat mengunggah berkas.');
+      clearCachedRequests();
       await loadTasks();
     } finally {
       setIsUploading(false);

@@ -485,6 +485,7 @@ export default function AdminDashboardPage() {
                             <td className="py-3.5 px-4 text-slate-600 font-medium">
                               <Link
                                 href={`/admin/users/${r.user_id}`}
+                                prefetch={false}
                                 className="inline-flex items-center gap-2.5 rounded-lg text-slate-600 transition-colors hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                 aria-label={`Lihat profil ${r.username}`}
                               >

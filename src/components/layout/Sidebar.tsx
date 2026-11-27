@@ -25,6 +25,8 @@ import { AuthSession } from '@/types';
 import { useToast } from '../ui/Toast';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
+import { clearCachedRequests } from '@/lib/client-request-cache';
+import { prefetchProfileImages } from '@/lib/profile/image-prefetch';
 
 interface SidebarStaff {
   id: number;
@@ -32,6 +34,7 @@ interface SidebarStaff {
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   attendance_role: string;
   has_profile_photo: boolean;
+  has_profile_background: boolean;
   profile_photo_version: string;
   is_online: boolean | number;
 }
@@ -103,6 +106,7 @@ export function Sidebar({
   const [staffCount, setStaffCount] = React.useState<number | null>(null);
   const [staffMembers, setStaffMembers] = React.useState<SidebarStaff[]>([]);
   const [unreadChatCount, setUnreadChatCount] = React.useState(0);
+  const [pendingNav, setPendingNav] = React.useState<{ href: string; fromPath: string } | null>(null);
   const isRefreshingStaffRef = React.useRef(false);
   const isRefreshingChatUnreadRef = React.useRef(false);
   const pathname = usePathname();
@@ -112,6 +116,10 @@ export function Sidebar({
   const isAdmin = user?.role === 'ADMIN';
   const isDeveloper = user?.role === 'DEVELOPER';
   const userId = user?.id;
+  const pendingNavHref =
+    pendingNav?.fromPath === pathname && pendingNav.href !== pathname
+      ? pendingNav.href
+      : null;
   const sortedStaffMembers = React.useMemo(
     () => [...staffMembers].sort(compareStaff),
     [staffMembers]
@@ -254,9 +262,16 @@ export function Sidebar({
 
   const navItems = isAdmin ? adminNavItems : isDeveloper ? developerNavItems : userNavItems;
 
+  React.useEffect(() => {
+    const clearPendingNavigation = () => setPendingNav(null);
+    window.addEventListener('popstate', clearPendingNavigation);
+    return () => window.removeEventListener('popstate', clearPendingNavigation);
+  }, []);
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
+      clearCachedRequests();
       toast.info('Berhasil Keluar', 'Sampai jumpa kembali!');
       router.push('/login');
       router.refresh();
@@ -328,7 +343,9 @@ export function Sidebar({
         )}
 
         {navItems.map((item) => {
-          const active = isActive(item.href);
+          const active = !isAdmin && pendingNavHref
+            ? pendingNavHref === item.href
+            : isActive(item.href);
           const isChatItem = item.label === 'Chat Staf';
           const Icon = item.icon;
 
@@ -337,7 +354,14 @@ export function Sidebar({
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 group ${
+              onNavigate={() => {
+                if (!isAdmin && pathname !== item.href) {
+                  setPendingNav({ href: item.href, fromPath: pathname });
+                }
+              }}
+              className={`relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl font-medium text-sm ${
+                !isAdmin && pendingNavHref ? 'transition-none' : 'transition-all duration-150'
+              } group ${
                 active
                   ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-600/30'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -395,7 +419,20 @@ export function Sidebar({
             {sortedStaffMembers.map((staff) => (
               <Link
                 key={staff.id}
-                href={isAdmin ? `/admin/users/${staff.id}` : `/staff/${staff.id}`}
+                href={isAdmin
+                  ? `/admin/users/${staff.id}`
+                  : isDeveloper
+                    ? `/developer/staff/${staff.id}`
+                    : `/staff/${staff.id}`}
+                prefetch={false}
+                onPointerEnter={() => prefetchProfileImages(staff.id, staff.profile_photo_version, {
+                  hasPhoto: staff.has_profile_photo,
+                  hasBackground: staff.has_profile_background ?? false,
+                })}
+                onFocus={() => prefetchProfileImages(staff.id, staff.profile_photo_version, {
+                  hasPhoto: staff.has_profile_photo,
+                  hasBackground: staff.has_profile_background ?? false,
+                })}
                 onClick={() => setMobileOpen(false)}
                 title={collapsed ? `${staff.username}${isCurrentStaff(staff) ? ' (Anda)' : ''} · ${staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : staff.attendance_role} · ${staff.is_online ? 'Online' : 'Offline'}` : undefined}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/8 hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}
@@ -405,6 +442,7 @@ export function Sidebar({
                     userId={staff.id}
                     username={staff.username}
                     photoVersion={staff.profile_photo_version}
+                    hasBackground={staff.has_profile_background}
                     className="h-8 w-8 shrink-0 rounded-lg border border-white/10 object-cover"
                   />
                 ) : (
@@ -440,7 +478,15 @@ export function Sidebar({
       <div className="p-3 border-t border-white/10 bg-black/10 shrink-0">
         {user && (
           <Link
-            href={isAdmin ? '/admin/profile' : '/profile'}
+            href={isAdmin ? '/admin/profile' : isDeveloper ? '/developer/profile' : '/profile'}
+            onPointerEnter={() => prefetchProfileImages(user.id, user.profile_photo_version || '', {
+              hasPhoto: Boolean(user.has_profile_photo),
+              hasBackground: user.has_profile_background ?? false,
+            })}
+            onFocus={() => prefetchProfileImages(user.id, user.profile_photo_version || '', {
+              hasPhoto: Boolean(user.has_profile_photo),
+              hasBackground: user.has_profile_background ?? false,
+            })}
             onClick={() => setMobileOpen(false)}
             title={collapsed ? `Profil ${user.username}` : 'Lihat profil akun'}
             className={`mb-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/8 ${collapsed ? 'justify-center px-0' : ''}`}
@@ -450,6 +496,7 @@ export function Sidebar({
                 userId={user.id}
                 username={user.username}
                 photoVersion={user.profile_photo_version || ''}
+                hasBackground={Boolean(user.has_profile_background)}
                 className="h-9 w-9 shrink-0 rounded-xl border border-blue-300/30 object-cover"
               />
             ) : (

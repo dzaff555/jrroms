@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/Toast';
 import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
 import { ATTENDANCE_ROLES, Attendance, AuthSession, isAttendanceRole } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
+import { clearCachedRequests, fetchCachedRequest } from '@/lib/client-request-cache';
 
 export default function AttendancePage() {
   const router = useRouter();
@@ -55,8 +56,12 @@ export default function AttendancePage() {
     const initPage = async () => {
       setIsLoading(true);
       try {
-        const meRes = await fetch('/api/auth/me');
-        const meData = await meRes.json();
+        const meData = await fetchCachedRequest('/api/auth/me', async () => {
+          const response = await fetch('/api/auth/me', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Gagal memuat profil.');
+          return data;
+        }, (data) => data.success);
         if (meData.success) {
           const profile = meData.data as AuthSession;
           setUser(profile);
@@ -74,8 +79,12 @@ export default function AttendancePage() {
           return;
         }
 
-        const todayRes = await fetch('/api/attendance/today');
-        const todayData = await todayRes.json();
+        const todayData = await fetchCachedRequest('/api/attendance/today', async () => {
+          const response = await fetch('/api/attendance/today', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Gagal memuat status absensi.');
+          return data;
+        }, (data) => data.success);
         if (todayData.success) {
           setTodayDateStr(todayData.todayDate);
           setAttendanceWindowOpen(todayData.attendanceWindowOpen);
@@ -114,8 +123,12 @@ export default function AttendancePage() {
   useAutoRefresh(() => {
     void (async () => {
       try {
-        const response = await fetch('/api/attendance/today', { cache: 'no-store' });
-        const data = await response.json();
+        const data = await fetchCachedRequest('/api/attendance/today', async () => {
+          const response = await fetch('/api/attendance/today', { cache: 'no-store' });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Gagal memuat status absensi.');
+          return result;
+        }, (result) => result.success);
         if (!data.success) return;
 
         setTodayDateStr(data.todayDate);
@@ -178,6 +191,7 @@ export default function AttendancePage() {
       }
 
       setSubmittedData(data.data);
+      clearCachedRequests();
       toast.success(
         'Absensi Berhasil!',
         attendanceStatus === 'Izin' ? 'Izin Anda telah dicatat hari ini.' : 'Kehadiran Anda telah dicatat hari ini.'
@@ -435,7 +449,7 @@ export default function AttendancePage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 font-mono font-semibold">
-                  <Clock className="w-4 h-4 text-blue-300 animate-pulse" />
+                  <Clock className="w-4 h-4 text-blue-300" />
                   <span>{currentTimeStr || '00:00:00 WIB'}</span>
                 </div>
               </div>

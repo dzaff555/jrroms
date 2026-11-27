@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import { fetchCachedRequest } from '@/lib/client-request-cache';
 
 interface TaskFile {
   id: number;
@@ -48,9 +49,19 @@ export default function DeveloperTasksPage() {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (category) params.set('category', category);
-      const response = await fetch(`/api/developer/tasks?${params.toString()}`, { cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok || !result.success) {
+      const queryString = params.toString();
+      const cacheKey = queryString
+        ? `/api/developer/tasks?${queryString}`
+        : '/api/developer/tasks';
+      const result = await fetchCachedRequest(cacheKey, async () => {
+        const response = await fetch(cacheKey, { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Gagal memuat daftar tugas.');
+        }
+        return data;
+      });
+      if (!result.success) {
         throw new Error(result.error || 'Gagal memuat daftar tugas.');
       }
       setTasks(result.data.tasks as DeveloperTask[]);
@@ -63,7 +74,7 @@ export default function DeveloperTasksPage() {
   }, [category, search, toast]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadTasks(), 200);
+    const timer = window.setTimeout(() => void loadTasks(), 0);
     return () => window.clearTimeout(timer);
   }, [loadTasks]);
   useAutoRefresh(() => void loadTasks());

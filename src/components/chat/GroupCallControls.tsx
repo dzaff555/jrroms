@@ -970,9 +970,12 @@ export function GroupCallControls({ currentUserId, isAdmin }: GroupCallControlsP
 
   useEffect(() => {
     if (!hasLoadedRestoreState) return;
-    const timer = window.setTimeout(() => void pollCall(), 0);
+    const pollWhenActive = () => {
+      if (document.visibilityState === 'visible' || isJoined) void pollCall();
+    };
+    const timer = window.setTimeout(pollWhenActive, 0);
     const interval = window.setInterval(
-      () => void pollCall(),
+      pollWhenActive,
       isJoined ? ACTIVE_CALL_POLL_INTERVAL_MS : IDLE_CALL_POLL_INTERVAL_MS
     );
     const handleVisibilityChange = () => {

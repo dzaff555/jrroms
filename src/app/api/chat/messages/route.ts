@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
+import { getProfileImageVersion } from '@/lib/profile/image-version';
 import {
   isSupportedChatMediaType,
   matchesChatMediaType,
@@ -43,6 +44,8 @@ interface ChatMessage {
   username: string;
   real_name: string | null;
   profile_photo: string | null;
+  has_profile_photo?: boolean | number;
+  profile_photo_version?: Date | string | null;
   role: 'USER' | 'ADMIN' | 'DEVELOPER';
   attendance_role: string | null;
   message: string;
@@ -70,7 +73,7 @@ interface ChatMessage {
   media_url?: string | null;
   media_type?: string | null;
   photo_url?: string | null;
-  profile_photo_loaded?: number;
+  profile_photo_loaded?: number | boolean;
 }
 
 interface DrawingPoint {
@@ -160,7 +163,9 @@ async function getChatUser({ allowDeveloper = false }: { allowDeveloper?: boolea
 }
 
 const chatMessageSelect = `
-  SELECT cm.id, cm.sender_id, u.username, u.real_name, u.profile_photo, u.role, u.attendance_role,
+  SELECT cm.id, cm.sender_id, u.username, u.real_name,
+    u.profile_photo IS NOT NULL AS has_profile_photo, u.updated_at AS profile_photo_version,
+    u.role, u.attendance_role,
     cm.message, cm.image_path, cm.image_type, cm.drawing_data, (cm.image_data IS NOT NULL) AS has_image,
     cm.is_sticker, cm.is_voice_note, cm.audio_duration_seconds,
     cm.deleted_at, cm.created_at, cm.reply_to_id,
@@ -234,8 +239,8 @@ export async function GET(request: Request) {
     } else if (afterParam === null) {
       messages = await query<ChatMessage[]>(`
           SELECT cm.id, cm.sender_id, u.username, u.real_name,
-            CASE WHEN cm.profile_rank = 1 THEN u.profile_photo ELSE NULL END AS profile_photo,
-            (cm.profile_rank = 1) AS profile_photo_loaded,
+              u.profile_photo IS NOT NULL AS has_profile_photo,
+              u.updated_at AS profile_photo_version,
             u.role, u.attendance_role, cm.message, cm.image_path, cm.image_type, cm.drawing_data, cm.is_sticker,
             cm.is_voice_note, cm.audio_duration_seconds,
             cm.has_image,
@@ -252,16 +257,12 @@ export async function GET(request: Request) {
             replied.is_voice_note AS reply_to_is_voice_note,
             replied.audio_duration_seconds AS reply_to_audio_duration_seconds
           FROM (
-            SELECT recent_messages.*,
-              ROW_NUMBER() OVER (PARTITION BY sender_id ORDER BY id DESC) AS profile_rank
-            FROM (
-              SELECT id, sender_id, message, image_path, image_type, drawing_data, is_sticker,
-                is_voice_note, audio_duration_seconds,
-                (image_data IS NOT NULL) AS has_image, deleted_at, created_at, reply_to_id
-              FROM staff_admin_chat_messages
-              ORDER BY id DESC
-              LIMIT 100
-            ) recent_messages
+            SELECT id, sender_id, message, image_path, image_type, drawing_data, is_sticker,
+              is_voice_note, audio_duration_seconds,
+              (image_data IS NOT NULL) AS has_image, deleted_at, created_at, reply_to_id
+            FROM staff_admin_chat_messages
+            ORDER BY id DESC
+            LIMIT 100
           ) cm
           INNER JOIN users u ON u.id = cm.sender_id
           LEFT JOIN staff_admin_chat_messages replied ON replied.id = cm.reply_to_id
@@ -294,6 +295,10 @@ export async function GET(request: Request) {
       success: true,
       data: messages.map((message) => ({
         ...message,
+        profile_photo: message.has_profile_photo && message.profile_photo_version
+          ? `/api/staff/${message.sender_id}/photo?v=${encodeURIComponent(getProfileImageVersion(message.profile_photo_version))}`
+          : null,
+        profile_photo_loaded: true,
         is_sticker: Boolean(message.is_sticker),
         media_url: message.has_image || message.image_path ? `/api/chat/messages/${message.id}/media` : null,
         media_type: message.image_type,

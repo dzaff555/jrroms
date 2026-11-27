@@ -19,6 +19,7 @@ import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
 import { Attendance, AuthSession } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { clearCachedRequests, fetchCachedRequest } from '@/lib/client-request-cache';
 
 export default function UserDashboardPage() {
   const [user, setUser] = useState<AuthSession | null>(null);
@@ -45,15 +46,25 @@ export default function UserDashboardPage() {
     }
 
     try {
-      const [meRes, todayRes, historyRes] = await Promise.all([
-        fetch('/api/auth/me', { cache: 'no-store' }),
-        fetch('/api/attendance/today', { cache: 'no-store' }),
-        fetch('/api/attendance/history?limit=5', { cache: 'no-store' }),
-      ]);
       const [meData, todayData, historyData] = await Promise.all([
-        meRes.json(),
-        todayRes.json(),
-        historyRes.json(),
+        fetchCachedRequest('/api/auth/me', async () => {
+          const response = await fetch('/api/auth/me', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.success) throw new Error(data.error || 'Gagal memuat profil.');
+          return data;
+        }),
+        fetchCachedRequest('/api/attendance/today', async () => {
+          const response = await fetch('/api/attendance/today', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.success) throw new Error(data.error || 'Gagal memuat status absensi.');
+          return data;
+        }),
+        fetchCachedRequest('/api/attendance/history?limit=5', async () => {
+          const response = await fetch('/api/attendance/history?limit=5', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.success) throw new Error(data.error || 'Gagal memuat riwayat absensi.');
+          return data;
+        }),
       ]);
 
       if (meData.success) {
@@ -93,10 +104,7 @@ export default function UserDashboardPage() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fetchDashboardData();
-    }, 0);
-
+    const timer = window.setTimeout(() => void fetchDashboardData(), 0);
     return () => window.clearTimeout(timer);
   }, [fetchDashboardData]);
 
@@ -207,7 +215,14 @@ export default function UserDashboardPage() {
               <AlertCircle className="w-5 h-5 shrink-0" />
               <span className="text-xs sm:text-sm font-medium">{error}</span>
             </div>
-            <Button variant="outline" size="sm" onClick={() => void fetchDashboardData()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                clearCachedRequests();
+                void fetchDashboardData();
+              }}
+            >
               Coba Lagi
             </Button>
           </div>

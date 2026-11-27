@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Search,
   Calendar,
@@ -19,8 +20,10 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
 import { Attendance } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
+import { fetchCachedRequest } from '@/lib/client-request-cache';
 
 export default function AttendanceHistoryPage() {
+  const router = useRouter();
   const [records, setRecords] = useState<Attendance[]>([]);
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
@@ -42,8 +45,16 @@ export default function AttendanceHistoryPage() {
       if (search) queryParams.set('search', search);
       if (dateFilter) queryParams.set('date', dateFilter);
 
-      const res = await fetch(`/api/attendance/history?${queryParams.toString()}`, { cache: 'no-store' });
-      const data = await res.json();
+      const queryString = queryParams.toString();
+      const cacheKey = `/api/attendance/history?${queryString}`;
+      const data = await fetchCachedRequest(cacheKey, async () => {
+        const response = await fetch(cacheKey, { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Gagal memuat riwayat absensi.');
+        }
+        return result;
+      });
 
       if (data.success) {
         setRecords(data.data.records || []);
@@ -167,7 +178,7 @@ export default function AttendanceHistoryPage() {
             onAction={
               search || dateFilter
                 ? handleResetFilters
-                : () => (window.location.href = '/attendance')
+                : () => router.push('/attendance')
             }
           />
         ) : (

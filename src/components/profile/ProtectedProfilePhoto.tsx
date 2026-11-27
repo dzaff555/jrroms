@@ -1,14 +1,17 @@
 'use client';
 
 import Image from 'next/image';
+import type { SyntheticEvent } from 'react';
 
 interface ProtectedProfilePhotoProps {
   src: string;
   alt: string;
   className: string;
+  loading?: 'eager' | 'lazy';
+  onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
 }
 
-export function ProtectedProfilePhoto({ src, alt, className }: ProtectedProfilePhotoProps) {
+export function ProtectedProfilePhoto({ src, alt, className, loading, onError }: ProtectedProfilePhotoProps) {
   return (
     <Image
       src={src}
@@ -16,7 +19,9 @@ export function ProtectedProfilePhoto({ src, alt, className }: ProtectedProfileP
       width={256}
       height={256}
       unoptimized
+      loading={loading}
       draggable={false}
+      onError={onError}
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
       className={`${className} select-none`}

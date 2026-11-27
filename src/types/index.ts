@@ -35,6 +35,7 @@ export interface User {
   attendance_role?: AttendanceRole;
   profile_photo?: string | null;
   has_profile_photo?: boolean;
+  has_profile_background?: boolean;
   profile_photo_version?: string;
   roblox_username?: string | null;
   discord_username?: string | null;
@@ -87,6 +88,7 @@ export interface AuthSession {
   attendance_role?: AttendanceRole;
   profile_photo?: string | null;
   has_profile_photo?: boolean;
+  has_profile_background?: boolean;
   profile_photo_version?: string;
   roblox_username?: string | null;
   discord_username?: string | null;
