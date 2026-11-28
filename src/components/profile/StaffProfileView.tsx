@@ -14,6 +14,7 @@ import {
 import { query } from '@/lib/database/db';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { formatIndonesianDate } from '@/lib/utils/date';
+import { ProfileContentProtection } from '@/components/profile/ProfileContentProtection';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { StaffProfileBackground } from '@/components/profile/StaffProfileBackground';
 
@@ -150,7 +151,8 @@ export async function StaffProfileView({
           </Link>
         )}
 
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <ProfileContentProtection>
+          <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="relative">
             <StaffProfileBackground
               userId={staff.id}
@@ -262,7 +264,8 @@ export async function StaffProfileView({
               )}
             </div>
           </div>
-        </section>
+          </section>
+        </ProfileContentProtection>
       </div>
     </>
   );

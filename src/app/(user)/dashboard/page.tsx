@@ -8,8 +8,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Calendar,
+  CalendarDays,
   ArrowRight,
   ShieldAlert,
+  XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -19,7 +21,14 @@ import { formatIndonesianDate, formatIndonesianTime } from '@/lib/utils/date';
 import { Attendance, AuthSession } from '@/types';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { ProfileContentProtection } from '@/components/profile/ProfileContentProtection';
 import { clearCachedRequests, fetchCachedRequest } from '@/lib/client-request-cache';
+
+interface AttendanceSummary {
+  attendanceCount: number;
+  permissionCount: number;
+  absenceCount: number;
+}
 
 export default function UserDashboardPage() {
   const [user, setUser] = useState<AuthSession | null>(null);
@@ -33,6 +42,7 @@ export default function UserDashboardPage() {
   const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
   const [todayDateStr, setTodayDateStr] = useState<string>('');
   const [recentRecords, setRecentRecords] = useState<Attendance[]>([]);
+  const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const isFetchingRef = React.useRef(false);
@@ -46,7 +56,7 @@ export default function UserDashboardPage() {
     }
 
     try {
-      const [meData, todayData, historyData] = await Promise.all([
+      const [meData, todayData, historyData, summaryData] = await Promise.all([
         fetchCachedRequest('/api/auth/me', async () => {
           const response = await fetch('/api/auth/me', { cache: 'no-store' });
           const data = await response.json();
@@ -63,6 +73,12 @@ export default function UserDashboardPage() {
           const response = await fetch('/api/attendance/history?limit=5', { cache: 'no-store' });
           const data = await response.json();
           if (!response.ok || !data.success) throw new Error(data.error || 'Gagal memuat riwayat absensi.');
+          return data;
+        }),
+        fetchCachedRequest('/api/attendance/summary', async () => {
+          const response = await fetch('/api/attendance/summary', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.success) throw new Error(data.error || 'Gagal memuat ringkasan absensi.');
           return data;
         }),
       ]);
@@ -93,6 +109,10 @@ export default function UserDashboardPage() {
       if (historyData.success) {
         setRecentRecords(historyData.data.records || []);
       }
+
+      if (summaryData.success) {
+        setAttendanceSummary(summaryData.data);
+      }
       setError(null);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Gagal memuat data dasbor.';
@@ -114,71 +134,119 @@ export default function UserDashboardPage() {
     <>
       <div className="space-y-6 sm:space-y-8">
         {/* Hero Section */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F2747] via-[#16365F] to-[#2563EB] p-6 sm:p-8 md:p-10 text-white shadow-xl shadow-blue-900/10">
-          <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
+        <ProfileContentProtection>
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F2747] via-[#16365F] to-[#2563EB] p-6 sm:p-8 md:p-10 text-white shadow-xl shadow-blue-900/10">
+            <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-blue-200">
-              <Calendar className="w-3.5 h-3.5 text-blue-300" />
-              {todayDateStr ? formatIndonesianDate(todayDateStr) : 'Zona waktu WIB'}
-            </div>
-
-            <div className="flex items-center gap-4 pt-1">
-              {profilePhoto ? (
-                <ProtectedProfilePhoto
-                  src={profilePhoto}
-                  alt="Foto profil"
-                  className="h-14 w-14 rounded-full border-2 border-white/60 object-cover shadow-lg"
-                />
-              ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/10 text-xl font-bold text-white">
-                  {user?.username?.charAt(0).toUpperCase() || 'U'}
-                </div>
-              )}
-              <div>
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                  Selamat datang kembali,{' '}
-                  <span className="text-blue-300">{user?.username || 'Karyawan'}</span>!
-                </h1>
+            <div className="relative z-10 max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-blue-200">
+                <Calendar className="w-3.5 h-3.5 text-blue-300" />
+                {todayDateStr ? formatIndonesianDate(todayDateStr) : 'Zona waktu WIB'}
               </div>
-            </div>
 
-            <p className="text-sm sm:text-base text-slate-200/90 leading-relaxed">
-              {hasAttended
-                ? todayAttendance?.status === 'Izin'
-                  ? 'Izin Anda untuk hari ini sudah tercatat.'
-                  : 'Terima kasih, Anda telah mengisi kehadiran untuk hari ini. Tetap semangat menjalankan aktivitas!'
-                : 'Jangan lupa untuk melakukan absensi kehadiran Anda hari ini sebelum batas waktu berakhir.'}
-            </p>
+              <div className="flex items-center gap-4 pt-1">
+                {profilePhoto ? (
+                  <ProtectedProfilePhoto
+                    src={profilePhoto}
+                    alt="Foto profil"
+                    className="h-14 w-14 rounded-full border-2 border-white/60 object-cover shadow-lg"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/10 text-xl font-bold text-white">
+                    {user?.username?.charAt(0).toUpperCase() || 'U'}
+                  </div>
+                )}
+                <div>
+                  <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                    Selamat datang kembali,{' '}
+                    <span className="text-blue-300">{user?.username || 'Karyawan'}</span>!
+                  </h1>
+                </div>
+              </div>
+
+              <p className="text-sm sm:text-base text-slate-200/90 leading-relaxed">
+                {hasAttended
+                  ? todayAttendance?.status === 'Izin'
+                    ? 'Izin Anda untuk hari ini sudah tercatat.'
+                    : 'Terima kasih, Anda telah mengisi kehadiran untuk hari ini. Tetap semangat menjalankan aktivitas!'
+                  : 'Jangan lupa untuk melakukan absensi kehadiran Anda hari ini sebelum batas waktu berakhir.'}
+              </p>
+            </div>
           </div>
-        </div>
+        </ProfileContentProtection>
+
+        {user?.role === 'USER' && (
+          <ProfileContentProtection>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                {
+                  label: 'Total Kehadiran',
+                  value: attendanceSummary?.attendanceCount,
+                  icon: <CheckCircle2 className="h-5 w-5" />,
+                  color: 'text-emerald-600',
+                  background: 'bg-emerald-50',
+                },
+                {
+                  label: 'Total Izin',
+                  value: attendanceSummary?.permissionCount,
+                  icon: <CalendarDays className="h-5 w-5" />,
+                  color: 'text-amber-600',
+                  background: 'bg-amber-50',
+                },
+                {
+                  label: 'Total Tidak Hadir',
+                  value: attendanceSummary?.absenceCount,
+                  icon: <XCircle className="h-5 w-5" />,
+                  color: 'text-rose-600',
+                  background: 'bg-rose-50',
+                },
+              ].map((stat) => (
+                <Card key={stat.label} className="border border-slate-200/80 shadow-sm">
+                  <CardContent className="flex items-center gap-4 p-5">
+                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${stat.background} ${stat.color}`}>
+                      {stat.icon}
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">{stat.label}</p>
+                      <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {stat.value ?? <Skeleton className="h-7 w-10" />}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </ProfileContentProtection>
+        )}
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-          <Card className="overflow-hidden border border-slate-200/80 shadow-sm">
-            <CardHeader className="bg-slate-50/80">
-              <CardTitle className="text-base">Informasi Profil</CardTitle>
-            </CardHeader>
-            <CardContent className="p-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna</p>
-                  <p className="mt-1 text-base font-bold text-slate-800">{user?.username || '-'}</p>
+          <ProfileContentProtection>
+            <Card className="overflow-hidden border border-slate-200/80 shadow-sm">
+              <CardHeader className="bg-slate-50/80">
+                <CardTitle className="text-base">Informasi Profil</CardTitle>
+              </CardHeader>
+              <CardContent className="p-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna</p>
+                    <p className="mt-1 text-base font-bold text-slate-800">{user?.username || '-'}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500">Peran</p>
+                    <p className="mt-1 text-base font-bold text-slate-800">{profileRole}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna Roblox</p>
+                    <p className="mt-1 text-base font-bold text-slate-800 font-mono">{robloxUsername || '-'}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna Discord</p>
+                    <p className="mt-1 text-base font-bold text-slate-800 font-mono">{discordUsername || '-'}</p>
+                  </div>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-slate-500">Peran</p>
-                  <p className="mt-1 text-base font-bold text-slate-800">{profileRole}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna Roblox</p>
-                  <p className="mt-1 text-base font-bold text-slate-800 font-mono">{robloxUsername || '-'}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-slate-500">Nama pengguna Discord</p>
-                  <p className="mt-1 text-base font-bold text-slate-800 font-mono">{discordUsername || '-'}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </ProfileContentProtection>
 
           <Card className="overflow-hidden border border-slate-200/80 shadow-sm">
             <CardHeader className="bg-slate-50/80">
