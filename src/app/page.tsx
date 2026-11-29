@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
+import { UserRole } from '@/types';
 
 export default async function HomePage() {
   const session = await getSessionUser();
@@ -9,7 +10,7 @@ export default async function HomePage() {
     redirect('/login');
   }
 
-  const users = await query<{ role: 'USER' | 'ADMIN' | 'DEVELOPER'; status: 'ACTIVE' | 'DISABLED' }[]>(
+  const users = await query<{ role: UserRole; status: 'ACTIVE' | 'DISABLED' }[]>(
     'SELECT role, status FROM users WHERE id = ? LIMIT 1',
     [session.id]
   );
@@ -20,6 +21,7 @@ export default async function HomePage() {
     redirect('/admin/dashboard');
   }
   if (user.role === 'DEVELOPER') redirect('/developer/tasks');
+  if (user.role === 'INACTIVE') redirect('/chat');
 
   redirect('/dashboard');
 }

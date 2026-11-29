@@ -4,12 +4,13 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, AudioLines, LoaderCircle, Mic, MicOff, MoreVertical, Phone, PhoneOff } from 'lucide-react';
 import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
+import { UserRole } from '@/types';
 
 interface CallParticipant {
   id: number;
   username: string;
   profile_photo: string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   joined_at: string;
   connection_version: number;

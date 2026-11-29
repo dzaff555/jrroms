@@ -19,13 +19,14 @@ import { StaffProfileBackground } from '@/components/profile/StaffProfileBackgro
 import { StaffHistoryPanel } from '@/components/profile/StaffHistoryPanel';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { formatIndonesianDate } from '@/lib/utils/date';
+import { UserRole } from '@/types';
 
 interface StaffProfile {
   id: number;
   username: string;
   real_name: string | null;
   nip: string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   status: 'ACTIVE' | 'DISABLED';
   attendance_role: string | null;
   has_profile_photo: boolean;
@@ -166,7 +167,49 @@ export default async function AdminStaffProfilePage({
     ? 'Administrator'
     : staff.role === 'DEVELOPER'
       ? 'Developer'
-      : 'Pengguna';
+      : staff.role === 'INACTIVE'
+        ? 'Nonaktif'
+        : 'Pengguna';
+  const profileStats = staff.role === 'USER'
+    ? [
+      {
+        label: 'Hadir',
+        value: Number(staff.attendance_count),
+        icon: <CheckCircle2 className="h-4 w-4" />,
+        color: 'text-emerald-600',
+        background: 'bg-emerald-50',
+      },
+      {
+        label: 'Izin',
+        value: Number(staff.permission_count),
+        icon: <CalendarDays className="h-4 w-4" />,
+        color: 'text-amber-600',
+        background: 'bg-amber-50',
+      },
+      {
+        label: 'Tidak Hadir',
+        value: missedAttendanceCount,
+        icon: <XCircle className="h-4 w-4" />,
+        color: 'text-rose-600',
+        background: 'bg-rose-50',
+      },
+      {
+        label: 'Peringatan',
+        value: Number(staff.warning_count),
+        icon: <AlertTriangle className="h-4 w-4" />,
+        color: 'text-orange-600',
+        background: 'bg-orange-50',
+      },
+    ]
+    : staff.role === 'DEVELOPER'
+      ? [{
+        label: 'Peringatan',
+        value: Number(staff.warning_count),
+        icon: <AlertTriangle className="h-4 w-4" />,
+        color: 'text-orange-600',
+        background: 'bg-orange-50',
+      }]
+      : [];
   const warningPermission = staff.status !== 'ACTIVE'
     ? 'Akun nonaktif tidak dapat diberi peringatan.'
     : session.id === staff.id
@@ -231,38 +274,9 @@ export default async function AdminStaffProfilePage({
               {staff.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
             </span>
 
-            {staff.role !== 'ADMIN' && (
+            {profileStats.length > 0 && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  {
-                    label: 'Hadir',
-                    value: Number(staff.attendance_count),
-                    icon: <CheckCircle2 className="h-4 w-4" />,
-                    color: 'text-emerald-600',
-                    background: 'bg-emerald-50',
-                  },
-                  {
-                    label: 'Izin',
-                    value: Number(staff.permission_count),
-                    icon: <CalendarDays className="h-4 w-4" />,
-                    color: 'text-amber-600',
-                    background: 'bg-amber-50',
-                  },
-                  {
-                    label: 'Tidak Hadir',
-                    value: missedAttendanceCount,
-                    icon: <XCircle className="h-4 w-4" />,
-                    color: 'text-rose-600',
-                    background: 'bg-rose-50',
-                  },
-                  {
-                    label: 'Peringatan',
-                    value: Number(staff.warning_count),
-                    icon: <AlertTriangle className="h-4 w-4" />,
-                    color: 'text-orange-600',
-                    background: 'bg-orange-50',
-                  },
-                ].map((stat) => (
+                {profileStats.map((stat) => (
                   <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
                     <div className="flex items-center gap-2">
                       <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${stat.background} ${stat.color}`}>

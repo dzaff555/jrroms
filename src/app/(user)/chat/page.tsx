@@ -5,7 +5,7 @@ import { getActiveSession } from '@/lib/auth/active-session';
 export default async function ChatPage() {
   const active = await getActiveSession();
   if (!active) redirect('/login');
-  if (active.role !== 'USER') {
+  if (active.role !== 'USER' && active.role !== 'INACTIVE') {
     redirect(active.role === 'ADMIN' ? '/admin/chat' : '/developer/chat');
   }
 

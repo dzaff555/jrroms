@@ -3,11 +3,12 @@ import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
 import { query } from '@/lib/database/db';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
 import { prefetchProfileImages } from '@/lib/profile/image-prefetch';
+import { UserRole } from '@/types';
 
 interface StaffCard {
   id: number;
   username: string;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   has_profile_photo: boolean;
   has_profile_background: boolean;
@@ -33,7 +34,7 @@ export default async function StaffDirectoryPage({
          profile_background IS NOT NULL AND profile_background <> '' AS has_profile_background,
          updated_at AS profile_photo_version
        FROM users WHERE status = 'ACTIVE'
-       ORDER BY username ASC LIMIT ? OFFSET ?`,
+       ORDER BY CASE WHEN role = 'INACTIVE' THEN 1 ELSE 0 END ASC, username ASC LIMIT ? OFFSET ?`,
       [pageSize, offset]
     ),
   ]);
@@ -100,6 +101,8 @@ export default async function StaffDirectoryPage({
                       ? 'Administrator'
                       : member.role === 'DEVELOPER'
                         ? 'Developer'
+                        : member.role === 'INACTIVE'
+                          ? 'Nonaktif'
                         : member.attendance_role || 'Peran belum ditentukan'}
                   </span>
                 </span>

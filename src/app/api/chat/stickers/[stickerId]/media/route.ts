@@ -34,7 +34,7 @@ export async function GET(
       [Number(stickerIdParam), session.id]
     );
     const sticker = stickers[0];
-    if (!sticker || sticker.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(sticker.role)) {
+    if (!sticker || sticker.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(sticker.role)) {
       return NextResponse.json({ success: false, error: 'Akses chat tidak diizinkan.' }, { status: 403 });
     }
 

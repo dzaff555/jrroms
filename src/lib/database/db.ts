@@ -17,7 +17,7 @@ const connectionString = parsedDatabaseUrl
     })()
   : undefined;
 
-const DATABASE_SCHEMA_VERSION = 10;
+const DATABASE_SCHEMA_VERSION = 11;
 let pool: Pool | null = null;
 let isInitialized = false;
 let initializationPromise: Promise<{ success: boolean; message: string }> | null = null;
@@ -185,7 +185,7 @@ async function ensureSchema(client: PoolClient) {
       nip VARCHAR(50),
       email VARCHAR(100) UNIQUE,
       password VARCHAR(255) NOT NULL,
-      role VARCHAR(16) NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN', 'DEVELOPER')),
+      role VARCHAR(16) NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN', 'DEVELOPER', 'INACTIVE')),
       status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DISABLED')),
       disabled_at TIMESTAMPTZ,
       attendance_role VARCHAR(40) NOT NULL DEFAULT 'CSOT',
@@ -468,6 +468,9 @@ async function ensureSchema(client: PoolClient) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS roblox_username VARCHAR(100);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_username VARCHAR(100);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_completed BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    ALTER TABLE users ADD CONSTRAINT users_role_check
+      CHECK (role IN ('USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'));
     ALTER TABLE attendance ADD COLUMN IF NOT EXISTS attendance_role VARCHAR(40) NOT NULL DEFAULT 'CSOT';
     ALTER TABLE attendance ADD COLUMN IF NOT EXISTS attendance_reason VARCHAR(1000);
     ALTER TABLE staff_admin_chat_messages ADD COLUMN IF NOT EXISTS reply_to_id BIGINT REFERENCES staff_admin_chat_messages(id) ON DELETE SET NULL;

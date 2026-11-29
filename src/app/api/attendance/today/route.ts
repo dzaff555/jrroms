@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth/auth';
+import { getActiveSession } from '@/lib/auth/active-session';
 import { query } from '@/lib/database/db';
 import { getJakartaDateString } from '@/lib/utils/date';
 import { getCurrentAttendanceAvailability } from '@/lib/attendance/availability';
@@ -7,13 +7,20 @@ import { Attendance } from '@/types';
 
 export async function GET() {
   try {
-    const session = await getSessionUser();
-    if (!session) {
+    const active = await getActiveSession();
+    if (!active) {
       return NextResponse.json(
         { success: false, error: 'Silakan masuk terlebih dahulu.' },
         { status: 401 }
       );
     }
+    if (active.role === 'INACTIVE') {
+      return NextResponse.json(
+        { success: false, error: 'Role Nonaktif tidak memiliki akses absensi.' },
+        { status: 403 }
+      );
+    }
+    const { session } = active;
 
     const todayDate = getJakartaDateString();
 

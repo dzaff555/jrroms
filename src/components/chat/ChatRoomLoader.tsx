@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { UserRole } from '@/types';
 
 const ChatRoom = dynamic(
   () => import('@/components/chat/ChatRoom').then((module) => module.ChatRoom),
@@ -18,7 +19,7 @@ export function ChatRoomLoader({
   currentUserRole,
 }: {
   currentUserId: number;
-  currentUserRole: 'USER' | 'ADMIN' | 'DEVELOPER';
+  currentUserRole: UserRole;
 }) {
   return <ChatRoom currentUserId={currentUserId} currentUserRole={currentUserRole} />;
 }

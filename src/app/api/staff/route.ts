@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
+import { UserRole } from '@/types';
 
 export async function GET(request: Request) {
   try {
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
     const records = await query<{
       id: number;
       username: string;
-      role: 'USER' | 'ADMIN' | 'DEVELOPER';
+      role: UserRole;
       attendance_role: string | null;
       profile_photo: string | null;
       has_profile_photo: boolean;
@@ -44,7 +45,8 @@ export async function GET(request: Request) {
        FROM users
        LEFT JOIN user_presence AS presence ON presence.user_id = users.id
        WHERE users.status = 'ACTIVE'
-       ORDER BY users.username ASC${includeAll ? '' : ' LIMIT ? OFFSET ?'}`,
+       ORDER BY CASE WHEN users.role = 'INACTIVE' THEN 1 ELSE 0 END ASC,
+         users.username ASC${includeAll ? '' : ' LIMIT ? OFFSET ?'}`,
       includeAll ? [] : [limit, offset]
     );
     const totalStaff = includeAll

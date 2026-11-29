@@ -19,6 +19,7 @@ export default async function UserDashboardLayout({
   if (!user) redirect('/login');
   if (user.role === 'ADMIN') redirect('/admin/dashboard');
   if (user.role === 'DEVELOPER') redirect('/developer/tasks');
+  if (user.role === 'INACTIVE') redirect('/chat');
 
   return children;
 }

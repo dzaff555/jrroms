@@ -34,8 +34,12 @@ export default function CompleteProfilePage() {
       const nextUser = data.data as AuthSession;
       setUser(nextUser);
 
-      if (nextUser.profile_completed) {
-        router.replace(nextUser.role === 'DEVELOPER' ? '/developer/tasks' : '/dashboard');
+      if (nextUser.role === 'INACTIVE') {
+        router.replace('/chat');
+      } else if (nextUser.profile_completed) {
+        router.replace(nextUser.role === 'DEVELOPER'
+          ? '/developer/tasks'
+          : '/dashboard');
       }
     } catch {
       router.replace('/login');

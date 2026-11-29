@@ -16,7 +16,7 @@ export async function GET() {
       [session.id]
     );
     const user = users[0];
-    if (user?.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(user.role)) {
+    if (user?.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(user.role)) {
       return NextResponse.json({ success: false, error: 'Akun tidak memiliki akses ke chat.' }, { status: 403 });
     }
 

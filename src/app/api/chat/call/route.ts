@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
+import { UserRole } from '@/types';
 
 export const runtime = 'nodejs';
 
@@ -11,7 +12,7 @@ interface CallParticipant {
   id: number;
   username: string;
   profile_photo: string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   joined_at: string;
   connection_version: number;
@@ -40,7 +41,7 @@ async function getActiveCaller() {
     [session.id]
   );
   const user = users[0];
-  if (!user || user.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(user.role)) return null;
+  if (!user || user.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(user.role)) return null;
   return user;
 }
 

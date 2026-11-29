@@ -13,7 +13,7 @@ export async function DELETE(
     if (!active) {
       return NextResponse.json({ success: false, error: 'Silakan masuk terlebih dahulu.' }, { status: 401 });
     }
-    if (active.role !== 'USER' && active.role !== 'ADMIN') {
+    if (active.role !== 'USER' && active.role !== 'ADMIN' && active.role !== 'INACTIVE') {
       return NextResponse.json({ success: false, error: 'Akses chat hanya untuk staf dan administrator.' }, { status: 403 });
     }
 

@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { query } from '@/lib/database/db';
+import { UserRole } from '@/types';
 import { countWeekendDaysSince, getDateAfter, getLastCompletedAttendanceDate } from '@/lib/attendance/stats';
 import { formatIndonesianDate } from '@/lib/utils/date';
 import { ProfileContentProtection } from '@/components/profile/ProfileContentProtection';
@@ -21,7 +22,7 @@ import { StaffProfileBackground } from '@/components/profile/StaffProfileBackgro
 interface StaffProfile {
   id: number;
   username: string;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   nip: string | null;
   has_profile_photo: boolean;
@@ -188,7 +189,9 @@ export async function StaffProfileView({
                       ? 'Administrator'
                       : staff.role === 'DEVELOPER'
                         ? 'Developer'
-                        : 'Pengguna'}
+                        : staff.role === 'INACTIVE'
+                          ? 'Nonaktif'
+                          : 'Pengguna'}
                   </span>
                 </div>
               </div>
@@ -235,6 +238,8 @@ export async function StaffProfileView({
                     ? 'Administrator'
                     : staff.role === 'DEVELOPER'
                       ? 'Developer'
+                      : staff.role === 'INACTIVE'
+                        ? 'Nonaktif'
                       : 'Pengguna'}
                 </p>
               </div>

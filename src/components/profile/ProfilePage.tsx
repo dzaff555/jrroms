@@ -301,7 +301,11 @@ export default function ProfilePage() {
             showProfileHeader
             profileRoleLabels={user?.role === 'DEVELOPER'
               ? ['Developer']
-              : [user?.attendance_role || 'Peran belum ditentukan', 'Pengguna']}
+              : user?.role === 'INACTIVE'
+                ? ['Nonaktif']
+                : user?.role === 'ADMIN'
+                  ? ['Administrator']
+                  : [user?.attendance_role || 'Peran belum ditentukan', 'Pengguna']}
             requireSocials
           >
             <div className="space-y-5">

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/auth';
 import { query } from '@/lib/database/db';
 import { getProfileImageVersion } from '@/lib/profile/image-version';
+import { UserRole } from '@/types';
 import {
   isSupportedChatMediaType,
   matchesChatMediaType,
@@ -18,7 +19,7 @@ interface ChatAccessUser {
   username: string;
   real_name: string | null;
   server_time: string;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   status: 'ACTIVE' | 'DISABLED';
 }
@@ -27,7 +28,7 @@ interface RepliedMessagePreview {
   id: number;
   sender_id: number;
   username: string;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   message: string;
   deleted_at: Date | null;
@@ -46,7 +47,7 @@ interface ChatMessage {
   profile_photo: string | null;
   has_profile_photo?: boolean | number;
   profile_photo_version?: Date | string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   message: string;
   deleted_at: Date | null;
@@ -54,7 +55,7 @@ interface ChatMessage {
   reply_to_id: number | null;
   reply_to_sender_id: number | null;
   reply_to_username: string | null;
-  reply_to_role: 'USER' | 'ADMIN' | 'DEVELOPER' | null;
+  reply_to_role: UserRole | null;
   reply_to_attendance_role: string | null;
   reply_to_message: string | null;
   reply_to_deleted_at: Date | null;
@@ -154,7 +155,7 @@ async function getChatUser({ allowDeveloper = false }: { allowDeveloper?: boolea
   if (
     !user ||
     user.status !== 'ACTIVE' ||
-    (user.role !== 'USER' && user.role !== 'ADMIN' && !(allowDeveloper && user.role === 'DEVELOPER'))
+    (user.role !== 'USER' && user.role !== 'ADMIN' && user.role !== 'INACTIVE' && !(allowDeveloper && user.role === 'DEVELOPER'))
   ) {
     return { response: NextResponse.json({ success: false, error: 'Akses chat hanya untuk staf dan administrator.' }, { status: 403 }) };
   }

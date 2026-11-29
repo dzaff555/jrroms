@@ -17,7 +17,7 @@ export async function GET() {
   const users = await query<{
     username: string;
     email: string | null;
-    role: 'USER' | 'ADMIN' | 'DEVELOPER';
+    role: 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
     status: 'ACTIVE' | 'DISABLED';
     attendance_role?: AttendanceRole | null;
     profile_photo?: string | null;

@@ -28,7 +28,7 @@ export async function GET(
       username: string;
       real_name: string | null;
       nip: string | null;
-      role: 'USER' | 'ADMIN' | 'DEVELOPER';
+      role: 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
       status: 'ACTIVE' | 'DISABLED';
       created_at: string;
       attendance_role: string | null;
@@ -134,7 +134,7 @@ export async function PATCH(
     const updates: string[] = [];
     const values: unknown[] = [];
 
-    if (role && (role === 'USER' || role === 'ADMIN' || role === 'DEVELOPER')) {
+    if (role && (role === 'USER' || role === 'ADMIN' || role === 'DEVELOPER' || role === 'INACTIVE')) {
       updates.push('role = ?');
       values.push(role);
     }

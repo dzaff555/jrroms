@@ -8,7 +8,7 @@ import { clearCachedRequests } from '@/lib/client-request-cache';
 const REFRESH_INTERVAL_MS = 30_000;
 export const AUTO_REFRESH_EVENT = 'app:auto-refresh';
 
-type UserRole = 'USER' | 'ADMIN' | 'DEVELOPER';
+type UserRole = 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
 
 function getRoleDestination(role: UserRole, pathname: string) {
   const isChatRoute = ['/chat', '/admin/chat', '/developer/chat'].includes(pathname);
@@ -16,14 +16,23 @@ function getRoleDestination(role: UserRole, pathname: string) {
     return role === 'ADMIN' ? '/admin/chat' : role === 'DEVELOPER' ? '/developer/chat' : '/chat';
   }
 
-  return role === 'ADMIN' ? '/admin/dashboard' : role === 'DEVELOPER' ? '/developer/tasks' : '/dashboard';
+  return role === 'ADMIN'
+    ? '/admin/dashboard'
+    : role === 'DEVELOPER'
+      ? '/developer/tasks'
+      : role === 'INACTIVE'
+        ? '/chat'
+        : '/dashboard';
 }
 
 function isRoleRouteMismatch(role: UserRole, pathname: string) {
-  if (pathname === '/chat') return role !== 'USER';
+  if (pathname === '/chat') return role !== 'USER' && role !== 'INACTIVE';
   if (pathname === '/admin/chat') return role !== 'ADMIN';
   if (pathname === '/developer/chat') return role !== 'DEVELOPER';
 
+  if (role === 'INACTIVE') {
+    return pathname !== '/information' && !pathname.startsWith('/staff');
+  }
   const isAdminRoute = pathname.startsWith('/admin');
   const isDeveloperRoute = pathname.startsWith('/developer');
   const isDashboardRoute = pathname === '/dashboard';
@@ -74,7 +83,7 @@ export function AutoRefresh() {
           !response.ok ||
           !result.success ||
           typeof result.version !== 'string' ||
-          (result.role !== 'USER' && result.role !== 'ADMIN' && result.role !== 'DEVELOPER')
+          (result.role !== 'USER' && result.role !== 'ADMIN' && result.role !== 'DEVELOPER' && result.role !== 'INACTIVE')
         ) {
           throw new Error(result.error || 'Gagal memeriksa perubahan data.');
         }

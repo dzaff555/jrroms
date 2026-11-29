@@ -1,4 +1,4 @@
-export type UserRole = 'USER' | 'ADMIN' | 'DEVELOPER';
+export type UserRole = 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
 export type UserStatus = 'ACTIVE' | 'DISABLED';
 export const ATTENDANCE_ROLES = [
   'Pusat Kendali',

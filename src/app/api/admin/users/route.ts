@@ -88,7 +88,7 @@ export async function GET(request: Request) {
       id: number;
       username: string;
       nip: string | null;
-      role: 'USER' | 'ADMIN' | 'DEVELOPER';
+      role: 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
       status: 'ACTIVE' | 'DISABLED';
       attendance_role: string;
       has_profile_photo: boolean;
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
     if (realName.length > 100) {
       return NextResponse.json({ success: false, error: 'Nama asli maksimal 100 karakter.' }, { status: 400 });
     }
-    if (role !== 'USER' && role !== 'DEVELOPER' && role !== 'ADMIN') {
+    if (role !== 'USER' && role !== 'DEVELOPER' && role !== 'ADMIN' && role !== 'INACTIVE') {
       return NextResponse.json({ success: false, error: 'Peran sistem tidak valid.' }, { status: 400 });
     }
     if (role === 'USER' && !(ATTENDANCE_ROLES as readonly string[]).includes(attendanceRole)) {

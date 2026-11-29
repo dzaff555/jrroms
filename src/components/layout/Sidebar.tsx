@@ -21,7 +21,7 @@ import {
   MessageCircle,
   BookOpenText,
 } from 'lucide-react';
-import { AuthSession } from '@/types';
+import { AuthSession, UserRole } from '@/types';
 import { useToast } from '../ui/Toast';
 import { useAutoRefresh } from '@/components/profile/AutoRefresh';
 import { StaffProfilePhoto } from '@/components/profile/StaffProfilePhoto';
@@ -31,7 +31,7 @@ import { prefetchProfileImages } from '@/lib/profile/image-prefetch';
 interface SidebarStaff {
   id: number;
   username: string;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string;
   has_profile_photo: boolean;
   has_profile_background: boolean;
@@ -59,7 +59,7 @@ const ATTENDANCE_ROLE_ORDER = [
 
 function compareStaff(left: SidebarStaff, right: SidebarStaff) {
   const roleOrder = (role: SidebarStaff['role']) =>
-    role === 'ADMIN' ? 0 : role === 'DEVELOPER' ? 1 : 2;
+    role === 'ADMIN' ? 0 : role === 'DEVELOPER' ? 1 : role === 'INACTIVE' ? 3 : 2;
   const roleComparison = roleOrder(left.role) - roleOrder(right.role);
   if (roleComparison !== 0) return roleComparison;
 
@@ -115,6 +115,7 @@ export function Sidebar({
 
   const isAdmin = user?.role === 'ADMIN';
   const isDeveloper = user?.role === 'DEVELOPER';
+  const isInactive = user?.role === 'INACTIVE';
   const userId = user?.id;
   const pendingNavHref =
     pendingNav?.fromPath === pathname && pendingNav.href !== pathname
@@ -260,7 +261,18 @@ export function Sidebar({
     { label: 'Informasi dan Peraturan', href: '/developer/information', icon: BookOpenText },
   ];
 
-  const navItems = isAdmin ? adminNavItems : isDeveloper ? developerNavItems : userNavItems;
+  const inactiveNavItems = [
+    { label: 'Chat Staf', href: '/chat', icon: MessageCircle },
+    { label: 'Informasi dan Peraturan', href: '/information', icon: BookOpenText },
+  ];
+
+  const navItems = isAdmin
+    ? adminNavItems
+    : isDeveloper
+      ? developerNavItems
+      : isInactive
+        ? inactiveNavItems
+        : userNavItems;
 
   React.useEffect(() => {
     const clearPendingNavigation = () => setPendingNav(null);
@@ -292,7 +304,7 @@ export function Sidebar({
       {/* Brand Header */}
       <div className="h-18 flex items-center justify-between gap-1 px-2 border-b border-white/10 shrink-0">
         <Link
-          href={isAdmin ? '/admin/dashboard' : isDeveloper ? '/developer/tasks' : '/dashboard'}
+          href={isAdmin ? '/admin/dashboard' : isDeveloper ? '/developer/tasks' : isInactive ? '/chat' : '/dashboard'}
           className="flex min-w-0 items-center gap-2 group"
         >
           <div className={`flex h-10 shrink-0 items-center justify-center ${collapsed ? 'w-8' : 'w-16'}`}>
@@ -316,6 +328,8 @@ export function Sidebar({
                   </>
                 ) : isDeveloper ? (
                   'Portal Developer'
+                ) : isInactive ? (
+                  'Akses Chat Staf'
                 ) : (
                   'Absensi Pengguna'
                 )}
@@ -434,7 +448,7 @@ export function Sidebar({
                   hasBackground: staff.has_profile_background ?? false,
                 })}
                 onClick={() => setMobileOpen(false)}
-                title={collapsed ? `${staff.username}${isCurrentStaff(staff) ? ' (Anda)' : ''} · ${staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : staff.attendance_role} · ${staff.is_online ? 'Online' : 'Offline'}` : undefined}
+                title={collapsed ? `${staff.username}${isCurrentStaff(staff) ? ' (Anda)' : ''} · ${staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : staff.role === 'INACTIVE' ? 'Nonaktif' : staff.attendance_role} · ${staff.is_online ? 'Online' : 'Offline'}` : undefined}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/8 hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}
               >
                 {staff.has_profile_photo ? (
@@ -457,7 +471,7 @@ export function Sidebar({
                         {staff.username}{isCurrentStaff(staff) ? ' (Anda)' : ''}
                       </span>
                       <span className="truncate text-[11px] text-slate-400">
-                        {staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : staff.attendance_role}
+                        {staff.role === 'ADMIN' ? 'Administrator' : staff.role === 'DEVELOPER' ? 'Developer' : staff.role === 'INACTIVE' ? 'Nonaktif' : staff.attendance_role}
                       </span>
                     </span>
                     <span className={`shrink-0 text-[10px] font-semibold ${staff.is_online ? 'text-emerald-300' : 'text-slate-500'}`}>
@@ -476,7 +490,7 @@ export function Sidebar({
 
       {/* User Info & Logout Footer */}
       <div className="p-3 border-t border-white/10 bg-black/10 shrink-0">
-        {user && (
+        {user && user.role !== 'INACTIVE' && (
           <Link
             href={isAdmin ? '/admin/profile' : isDeveloper ? '/developer/profile' : '/profile'}
             onPointerEnter={() => prefetchProfileImages(user.id, user.profile_photo_version || '', {

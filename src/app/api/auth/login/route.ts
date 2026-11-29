@@ -119,7 +119,9 @@ export async function POST(request: Request) {
     const expiresIn = rememberMe ? '30d' : '7d';
     const token = signToken(sessionPayload, expiresIn);
 
-    const redirectUrl = user.role === 'ADMIN'
+    const redirectUrl = user.role === 'INACTIVE'
+      ? '/chat'
+      : user.role === 'ADMIN'
       ? '/admin/dashboard'
       : !profileCompleted
         ? '/complete-profile'

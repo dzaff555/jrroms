@@ -7,6 +7,7 @@ export default async function AttendancePage() {
   if (!active) redirect('/login');
   if (active.role === 'DEVELOPER') redirect('/developer/tasks');
   if (active.role === 'ADMIN') redirect('/admin/dashboard');
+  if (active.role === 'INACTIVE') redirect('/chat');
 
   return <AttendancePageClient />;
 }

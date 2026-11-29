@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth/auth';
+import { getActiveSession } from '@/lib/auth/active-session';
 import { query } from '@/lib/database/db';
 import { isAttendanceRole } from '@/types';
 import { isValidProfileBackgroundDataUrl } from '@/lib/profile/background';
@@ -7,18 +7,25 @@ import { getProfileImageVersion } from '@/lib/profile/image-version';
 
 export async function GET() {
   try {
-    const session = await getSessionUser();
-    if (!session) {
+    const active = await getActiveSession();
+    if (!active) {
       return NextResponse.json(
         { success: false, error: 'Silakan masuk terlebih dahulu.' },
         { status: 401 }
       );
     }
+    if (active.role === 'INACTIVE') {
+      return NextResponse.json(
+        { success: false, error: 'Role Nonaktif hanya memiliki akses ke Chat Staf.' },
+        { status: 403 }
+      );
+    }
+    const { session } = active;
 
     const rows = await query<{
       id: number;
       username: string;
-      role: 'USER' | 'ADMIN' | 'DEVELOPER';
+      role: 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE';
       real_name: string | null;
       nip: string | null;
       attendance_role: string | null;
@@ -68,13 +75,20 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const session = await getSessionUser();
-    if (!session) {
+    const active = await getActiveSession();
+    if (!active) {
       return NextResponse.json(
         { success: false, error: 'Silakan masuk terlebih dahulu.' },
         { status: 401 }
       );
     }
+    if (active.role === 'INACTIVE') {
+      return NextResponse.json(
+        { success: false, error: 'Role Nonaktif hanya memiliki akses ke Chat Staf.' },
+        { status: 403 }
+      );
+    }
+    const { session } = active;
 
     const body = await request.json();
     const profile_photo = typeof body.profile_photo === 'string' ? body.profile_photo.trim() : '';

@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, Bell, BellOff, Check, ChevronDown, ChevronUp, Co
 import { ProtectedProfilePhoto } from '@/components/profile/ProtectedProfilePhoto';
 import { GroupCallHeaderControls } from '@/components/chat/GroupCallControls';
 import { MAX_CHAT_AUDIO_SIZE, MAX_CHAT_PHOTO_SIZE, MAX_CHAT_VIDEO_SIZE } from '@/lib/chat/constants';
+import { UserRole } from '@/types';
 import {
   CHAT_NOTIFICATION_PREFERENCE_EVENT,
   getChatNotificationIcon,
@@ -140,7 +141,7 @@ interface RepliedMessage {
   id: number;
   sender_id: number;
   username: string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER' | null;
+  role: UserRole | null;
   attendance_role: string | null;
   message: string | null;
   deleted_at: string | null;
@@ -157,7 +158,7 @@ interface ChatMessage {
   username: string;
   real_name: string | null;
   profile_photo: string | null;
-  role: 'USER' | 'ADMIN' | 'DEVELOPER';
+  role: UserRole;
   attendance_role: string | null;
   message: string;
   deleted_at: string | null;
@@ -217,7 +218,7 @@ function getChatNotificationSupport() {
 
 interface ChatRoomProps {
   currentUserId: number;
-  currentUserRole: 'USER' | 'ADMIN' | 'DEVELOPER';
+  currentUserRole: UserRole;
 }
 
 function formatMessageTime(value: string) {

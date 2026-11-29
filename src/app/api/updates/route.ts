@@ -12,7 +12,7 @@ export async function GET() {
     }
 
     const [currentUsers, changeVersions] = await Promise.all([
-      query<{ role: 'USER' | 'ADMIN' | 'DEVELOPER'; status: 'ACTIVE' | 'DISABLED' }[]>(
+      query<{ role: 'USER' | 'ADMIN' | 'DEVELOPER' | 'INACTIVE'; status: 'ACTIVE' | 'DISABLED' }[]>(
         'SELECT role, status FROM users WHERE id = ? LIMIT 1',
         [session.id]
       ),

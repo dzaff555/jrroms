@@ -60,7 +60,7 @@ export async function getChatMedia(
       [Number(messageIdParam), session.id]
     );
     const media = mediaRows[0];
-    if (!media || media.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(media.role)) {
+    if (!media || media.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(media.role)) {
       return NextResponse.json({ success: false, error: 'Akses chat tidak diizinkan.' }, { status: 403 });
     }
 

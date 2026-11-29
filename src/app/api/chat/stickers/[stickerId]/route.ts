@@ -15,7 +15,7 @@ export async function DELETE(
       'SELECT status, role FROM users WHERE id = ? LIMIT 1',
       [session.id]
     );
-    if (users[0]?.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER'].includes(users[0].role)) {
+    if (users[0]?.status !== 'ACTIVE' || !['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(users[0].role)) {
       return NextResponse.json({ success: false, error: 'Akses chat tidak diizinkan.' }, { status: 403 });
     }
 

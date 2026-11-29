@@ -20,6 +20,12 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
+    if (active.role === 'INACTIVE') {
+      return NextResponse.json(
+        { success: false, error: 'Role Nonaktif tidak memiliki akses absensi.' },
+        { status: 403 }
+      );
+    }
     const { session } = active;
 
     const availability = await getCurrentAttendanceAvailability();

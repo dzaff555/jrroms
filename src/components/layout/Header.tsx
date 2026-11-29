@@ -293,7 +293,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
         </button>
 
         {/* Notifications Popover */}
-        <div className="relative" ref={notifRef}>
+        {user?.role !== 'INACTIVE' && <div className="relative" ref={notifRef}>
           <button
             onClick={toggleInbox}
             className="relative p-2.5 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
@@ -466,7 +466,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* User Profile Dropdown */}
         {showUserMenu && (
@@ -497,6 +497,8 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
                     ? 'Administrator'
                     : user?.role === 'DEVELOPER'
                       ? 'Developer'
+                      : user?.role === 'INACTIVE'
+                        ? 'Nonaktif'
                       : user?.attendance_role || 'Pengguna'}
                 </span>
               </div>
@@ -520,7 +522,7 @@ export function Header({ user, onMenuClick, showMenuButton = true, showUserMenu 
                 </Link>
               )}
 
-              {user && (
+              {user && user.role !== 'INACTIVE' && (
                 <Link
                   href={user.role === 'ADMIN'
                     ? '/admin/profile'

@@ -15,7 +15,7 @@ async function getChatUserId() {
     [session.id]
   );
   const user = users[0];
-  return user?.status === 'ACTIVE' && ['USER', 'ADMIN', 'DEVELOPER'].includes(user.role)
+  return user?.status === 'ACTIVE' && ['USER', 'ADMIN', 'DEVELOPER', 'INACTIVE'].includes(user.role)
     ? session.id
     : null;
 }
